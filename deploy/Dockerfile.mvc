@@ -1,0 +1,19 @@
+FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
+WORKDIR /src
+
+COPY Parqueo.Model/Parqueo.Model.csproj Parqueo.Model/
+COPY Parqueo.Mvc/Parqueo.Mvc.csproj Parqueo.Mvc/
+RUN dotnet restore Parqueo.Mvc/Parqueo.Mvc.csproj
+
+COPY Parqueo.Model/ Parqueo.Model/
+COPY Parqueo.Mvc/ Parqueo.Mvc/
+RUN dotnet publish Parqueo.Mvc/Parqueo.Mvc.csproj --configuration Release --output /app/publish --no-restore
+
+FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS runtime
+WORKDIR /app
+ENV ASPNETCORE_URLS=http://+:8080
+EXPOSE 8080
+COPY --from=build --chown=app:app /app/publish .
+RUN mkdir -p /home/app/.aspnet/DataProtection-Keys && chown -R app:app /home/app/.aspnet
+USER app
+ENTRYPOINT ["dotnet", "Parqueo.Mvc.dll"]

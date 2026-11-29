@@ -1,0 +1,39 @@
+name: parqueo
+services:
+  api:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile.api
+    environment:
+      ASPNETCORE_URLS: http://+:8080
+      OrigenDatos: ${ORIGEN_DATOS:-BaseDatos}
+      OrigenDatosPorRepositorio__Automoviles: ${ORIGEN_DATOS:-BaseDatos}
+      OrigenDatosPorRepositorio__Parqueos: ${ORIGEN_DATOS:-BaseDatos}
+      OrigenDatosPorRepositorio__Ingresos: ${ORIGEN_DATOS:-BaseDatos}
+      RutaDatosJson: /app/Datos
+      ConnectionStrings__ParqueoDb: ${PARQUEO_DB:-}
+    expose:
+      - "8080"
+
+  mvc:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile.mvc
+    depends_on:
+      - api
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      ASPNETCORE_URLS: http://+:8080
+      Api__UrlBase: http://api:8080/
+      ConnectionStrings__ParqueoDb: ${PARQUEO_DB:-}
+      Authentication__Google__ClientId: ${GOOGLE_CLIENT_ID:-}
+      Authentication__Google__ClientSecret: ${GOOGLE_CLIENT_SECRET:-}
+      Identity__AdministradorInicial: ${ADMINISTRADOR_INICIAL:-}
+      DataProtection__KeysPath: /home/app/.aspnet/DataProtection-Keys
+    ports:
+      - "${PARQUEO_HTTP_PORT:-8080}:8080"
+    volumes:
+      - claves-proteccion:/home/app/.aspnet/DataProtection-Keys
+
+volumes:
+  claves-proteccion:

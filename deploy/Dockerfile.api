@@ -1,0 +1,22 @@
+FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
+WORKDIR /src
+
+COPY Parqueo.Model/Parqueo.Model.csproj Parqueo.Model/
+COPY Parqueo.BusinessLogic/Parqueo.BusinessLogic.csproj Parqueo.BusinessLogic/
+COPY Parqueo.Api/Parqueo.Api.csproj Parqueo.Api/
+RUN dotnet restore Parqueo.Api/Parqueo.Api.csproj
+
+COPY Parqueo.Model/ Parqueo.Model/
+COPY Parqueo.BusinessLogic/ Parqueo.BusinessLogic/
+COPY Parqueo.Api/ Parqueo.Api/
+COPY Datos/ Datos/
+RUN dotnet publish Parqueo.Api/Parqueo.Api.csproj --configuration Release --output /app/publish --no-restore
+
+FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS runtime
+WORKDIR /app
+ENV ASPNETCORE_URLS=http://+:8080
+EXPOSE 8080
+COPY --from=build --chown=app:app /app/publish .
+COPY --from=build --chown=app:app /src/Datos ./Datos
+USER app
+ENTRYPOINT ["dotnet", "Parqueo.Api.dll"]
