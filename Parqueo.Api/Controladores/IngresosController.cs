@@ -1,5 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 using Microsoft.AspNetCore.Mvc;
+using Parqueo.Api.Hubs;
 using Parqueo.Api.Dtos;
 using Parqueo.BusinessLogic.Interfaces;
 using Parqueo.Model.Entidades;
@@ -15,6 +16,7 @@ namespace Parqueo.Api.Controladores;
 /// (duración en minutos, en horas y monto total), que son null si no hay salida.
 /// </summary>
 [Route("api/ingresos")]
+[ServiceFilter(typeof(NotificarCambiosIngresosAttribute))]
 public sealed class IngresosController : CrudControllerBase<PrqIngresoAutomovil, IngresoSolicitud, IngresoRespuesta>
 {
     private readonly IIngresoAutomovilRepositorio _ingresos;
@@ -23,6 +25,32 @@ public sealed class IngresosController : CrudControllerBase<PrqIngresoAutomovil,
         : base(ingresos)
     {
         _ingresos = ingresos;
+    }
+
+    /// <summary>Conteos horarios para gráficas en tiempo real (trabajo en clase 05).</summary>
+    [HttpGet("estadisticas-horarias")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<ActionResult<EstadisticasHorariasRespuesta>> ObtenerEstadisticasHorarias(
+        [FromQuery, Required(ErrorMessage = "Seleccione un parqueo.")]
+        [Range(1, int.MaxValue, ErrorMessage = "Seleccione un parqueo válido.")] int? idParqueo,
+        [FromQuery, Required(ErrorMessage = "Indique la fecha de consulta.")] DateOnly? fecha,
+        [FromQuery, Required(ErrorMessage = "Indique Entrada o Salida.")] Parqueo.BusinessLogic.Consultas.MovimientoVehiculo? movimiento,
+        [FromQuery, Required(ErrorMessage = "Seleccione el tipo principal.")] string? tipoPrimario,
+        [FromQuery, Required(ErrorMessage = "Seleccione el tipo secundario.")] string? tipoSecundario,
+        CancellationToken cancelacion)
+    {
+        if (await _ingresos.ObtenerPrecioPorHoraPorParqueo(idParqueo!.Value, cancelacion) is null)
+        {
+            return Problem(statusCode: StatusCodes.Status404NotFound, title: "Parqueo no encontrado",
+                detail: $"No existe un parqueo con id {idParqueo}.");
+        }
+
+        var horas = await _ingresos.ObtenerEstadisticasHorariasAsync(
+            idParqueo.Value, fecha!.Value, movimiento!.Value, tipoPrimario!, tipoSecundario!, cancelacion);
+        return Ok(new EstadisticasHorariasRespuesta(
+            idParqueo.Value, fecha.Value, movimiento.Value.ToString(), tipoPrimario!, tipoSecundario!, horas));
     }
 
     protected override string NombreRecurso => "el ingreso";

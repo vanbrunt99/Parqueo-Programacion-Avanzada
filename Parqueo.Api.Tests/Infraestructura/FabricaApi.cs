@@ -31,6 +31,9 @@ public sealed class FabricaApi : WebApplicationFactory<Program>
     public static FabricaApi ConJson(string carpetaJson) => new(new()
     {
         ["OrigenDatos"] = "Json",
+        ["OrigenDatosPorRepositorio:Automoviles"] = "Json",
+        ["OrigenDatosPorRepositorio:Parqueos"] = "Json",
+        ["OrigenDatosPorRepositorio:Ingresos"] = "Json",
         ["RutaDatosJson"] = carpetaJson,
     });
 
@@ -38,6 +41,19 @@ public sealed class FabricaApi : WebApplicationFactory<Program>
     public static FabricaApi ConBaseDatos(string cadenaConexion) => new(new()
     {
         ["OrigenDatos"] = "BaseDatos",
+        ["OrigenDatosPorRepositorio:Automoviles"] = "BaseDatos",
+        ["OrigenDatosPorRepositorio:Parqueos"] = "BaseDatos",
+        ["OrigenDatosPorRepositorio:Ingresos"] = "BaseDatos",
+        ["ConnectionStrings:ParqueoDb"] = cadenaConexion,
+    });
+
+    public static FabricaApi ConOrigenes(string carpetaJson, string cadenaConexion, string automoviles, string parqueos, string ingresos) => new(new()
+    {
+        ["OrigenDatos"] = "Json",
+        ["OrigenDatosPorRepositorio:Automoviles"] = automoviles,
+        ["OrigenDatosPorRepositorio:Parqueos"] = parqueos,
+        ["OrigenDatosPorRepositorio:Ingresos"] = ingresos,
+        ["RutaDatosJson"] = carpetaJson,
         ["ConnectionStrings:ParqueoDb"] = cadenaConexion,
     });
 

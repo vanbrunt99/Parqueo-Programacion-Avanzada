@@ -43,6 +43,50 @@ public abstract class IngresosApiPruebasBase : ApiPruebasBase
     }
 
     [SkippableFact]
+    public async Task Get_EstadisticasHorarias_Devuelve24HorasYLosCuatroGrupos()
+    {
+        var respuesta = await Cliente.GetAsync(
+            $"{Ruta}/estadisticas-horarias?idParqueo=1&fecha=2026-10-01&movimiento=Entrada&tipoPrimario={Uri.EscapeDataString("sedán")}&tipoSecundario=4x4");
+
+        Assert.Equal(HttpStatusCode.OK, respuesta.StatusCode);
+        Assert.Equal(Origen.Nombre, respuesta.Headers.GetValues("X-Origen-Datos").Single());
+        var resultado = await respuesta.LeerJsonAsync();
+        var horas = resultado.GetProperty("horas");
+        Assert.Equal(24, horas.GetArrayLength());
+        Assert.Equal(1, horas[7].GetProperty("total").GetInt32());
+        Assert.Equal(1, horas[7].GetProperty("tipoPrimario").GetInt32());
+        Assert.Equal(0, horas[7].GetProperty("tipoSecundario").GetInt32());
+        Assert.Equal(0, horas[7].GetProperty("otros").GetInt32());
+        Assert.Equal("Entrada", resultado.GetProperty("movimiento").GetString());
+    }
+
+    [SkippableFact]
+    public async Task Get_EstadisticasHorarias_UsaLaHoraDeSalidaYOmiteVehiculosSinSalida()
+    {
+        var respuesta = await Cliente.GetAsync(
+            $"{Ruta}/estadisticas-horarias?idParqueo=1&fecha=2026-10-01&movimiento=Salida&tipoPrimario={Uri.EscapeDataString("sedán")}&tipoSecundario=4x4");
+
+        Assert.Equal(HttpStatusCode.OK, respuesta.StatusCode);
+        var horas = (await respuesta.LeerJsonAsync()).GetProperty("horas");
+        Assert.Equal(1, horas[10].GetProperty("total").GetInt32());
+
+        var sinSalida = await Cliente.GetAsync(
+            $"{Ruta}/estadisticas-horarias?idParqueo=1&fecha=2026-10-17&movimiento=Salida&tipoPrimario={Uri.EscapeDataString("sedán")}&tipoSecundario=4x4");
+        Assert.All((await sinSalida.LeerJsonAsync()).GetProperty("horas").EnumerateArray(), hora =>
+            Assert.Equal(0, hora.GetProperty("total").GetInt32()));
+    }
+
+    [SkippableTheory]
+    [InlineData("idParqueo=0&fecha=2026-10-01&movimiento=Entrada&tipoPrimario=sed%C3%A1n&tipoSecundario=4x4")]
+    [InlineData("idParqueo=1&fecha=2026-10-01&movimiento=Movimiento&tipoPrimario=sed%C3%A1n&tipoSecundario=4x4")]
+    [InlineData("idParqueo=1&fecha=fecha&movimiento=Entrada&tipoPrimario=sed%C3%A1n&tipoSecundario=4x4")]
+    public async Task Get_EstadisticasHorarias_ParametrosInvalidos_Devuelve400(string consulta)
+    {
+        Assert.Equal(HttpStatusCode.BadRequest,
+            (await Cliente.GetAsync($"{Ruta}/estadisticas-horarias?{consulta}")).StatusCode);
+    }
+
+    [SkippableFact]
     public async Task Get_ListadoPorDefecto_DevuelveLaPrimeraPaginaDeDiez()
     {
         var cuerpo = await (await Cliente.GetAsync(Ruta)).LeerJsonAsync();

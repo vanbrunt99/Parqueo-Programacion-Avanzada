@@ -28,39 +28,69 @@ public static class ConfiguracionServicios
         this IServiceCollection servicios,
         OrigenDatos origen,
         string? cadenaConexion = null,
+        string? carpetaJson = null) =>
+        servicios.AgregarRepositoriosParqueo(origen, origen, origen, cadenaConexion, carpetaJson);
+
+    /// <summary>Permite elegir una fuente independiente para cada repositorio.</summary>
+    public static IServiceCollection AgregarRepositoriosParqueo(
+        this IServiceCollection servicios,
+        OrigenDatos origenAutomoviles,
+        OrigenDatos origenParqueos,
+        OrigenDatos origenIngresos,
+        string? cadenaConexion = null,
         string? carpetaJson = null)
     {
-        switch (origen)
+        var origenes = new[] { origenAutomoviles, origenParqueos, origenIngresos };
+        if (origenes.Any(origen => !Enum.IsDefined(origen)))
         {
-            case OrigenDatos.BaseDatos:
-                if (string.IsNullOrWhiteSpace(cadenaConexion))
-                {
-                    throw new InvalidOperationException(
-                        "Falta la cadena de conexión 'ConnectionStrings:ParqueoDb'. Configúrela con dotnet user-secrets.");
-                }
-
-                servicios.AddDbContext<ParqueoContext>(opciones => opciones.UseNpgsql(cadenaConexion));
-                servicios.AddScoped<IAutomovilRepositorio, AutomovilRepositorioEf>();
-                servicios.AddScoped<IParqueoRepositorio, ParqueoRepositorioEf>();
-                servicios.AddScoped<IIngresoAutomovilRepositorio, IngresoAutomovilRepositorioEf>();
-                break;
-
-            case OrigenDatos.Json:
-                if (string.IsNullOrWhiteSpace(carpetaJson))
-                {
-                    throw new InvalidOperationException("Falta la carpeta de los archivos JSON.");
-                }
-
-                servicios.AddSingleton(new FuenteDatosJson(carpetaJson));
-                servicios.AddScoped<IAutomovilRepositorio, AutomovilRepositorioJson>();
-                servicios.AddScoped<IParqueoRepositorio, ParqueoRepositorioJson>();
-                servicios.AddScoped<IIngresoAutomovilRepositorio, IngresoAutomovilRepositorioJson>();
-                break;
-
-            default:
-                throw new ArgumentOutOfRangeException(nameof(origen), origen, "Origen de datos no soportado.");
+            throw new ArgumentOutOfRangeException(nameof(origenes), "Elija Json o BaseDatos para cada repositorio.");
         }
 
+        bool usaBaseDatos = origenes.Contains(OrigenDatos.BaseDatos);
+        bool usaJson = origenes.Contains(OrigenDatos.Json);
+        if (usaBaseDatos)
+        {
+            if (string.IsNullOrWhiteSpace(cadenaConexion))
+            {
+                throw new InvalidOperationException(
+                    "Falta la cadena de conexión 'ConnectionStrings:ParqueoDb'. Configúrela con dotnet user-secrets.");
+            }
+
+            servicios.AddDbContext<ParqueoContext>(opciones => opciones.UseNpgsql(cadenaConexion));
+        }
+
+        if (usaJson)
+        {
+            if (string.IsNullOrWhiteSpace(carpetaJson))
+            {
+                throw new InvalidOperationException("Falta la carpeta de los archivos JSON.");
+            }
+
+            servicios.AddSingleton(new FuenteDatosJson(carpetaJson));
+        }
+
+        RegistrarRepositorio<IAutomovilRepositorio, AutomovilRepositorioEf, AutomovilRepositorioJson>(
+            servicios, origenAutomoviles);
+        RegistrarRepositorio<IParqueoRepositorio, ParqueoRepositorioEf, ParqueoRepositorioJson>(
+            servicios, origenParqueos);
+        RegistrarRepositorio<IIngresoAutomovilRepositorio, IngresoAutomovilRepositorioEf, IngresoAutomovilRepositorioJson>(
+            servicios, origenIngresos);
+
         return servicios;
+    }
+
+    private static void RegistrarRepositorio<TInterfaz, TEf, TJson>(IServiceCollection servicios, OrigenDatos origen)
+        where TInterfaz : class
+        where TEf : class, TInterfaz
+        where TJson : class, TInterfaz
+    {
+        if (origen == OrigenDatos.BaseDatos)
+        {
+            servicios.AddScoped<TInterfaz, TEf>();
+        }
+        else
+        {
+            servicios.AddScoped<TInterfaz, TJson>();
+        }
     }
 }

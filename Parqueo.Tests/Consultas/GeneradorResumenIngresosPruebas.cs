@@ -76,5 +76,9 @@ public class GeneradorResumenIngresosPruebas
 
         public Task<IReadOnlyList<IngresoAutomovilResumen>> ListarPorProvinciaAsync(string provincia, DateTime desde, DateTime hasta, Paginacion? paginacion = null, CancellationToken cancelacion = default) =>
             throw new NotSupportedException();
+
+        public Task<IReadOnlyList<EstadisticaVehiculosPorHora>> ObtenerEstadisticasHorariasAsync(
+            int idParqueo, DateOnly fecha, MovimientoVehiculo movimiento, string tipoPrimario, string tipoSecundario,
+            CancellationToken cancelacion = default) => throw new NotSupportedException();
     }
 }

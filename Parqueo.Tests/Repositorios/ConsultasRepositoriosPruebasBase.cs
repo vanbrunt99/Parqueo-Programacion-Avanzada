@@ -409,6 +409,51 @@ public abstract class ConsultasRepositoriosPruebasBase : IDisposable
     }
 
     [SkippableFact]
+    public async Task EstadisticasHorarias_AgrupaEntradasYSalidasPorLaFechaDelMovimiento()
+    {
+        var entradas = await Repos.Ingresos.ObtenerEstadisticasHorariasAsync(
+            1, new DateOnly(2026, 10, 1), MovimientoVehiculo.Entrada, "sedán", "4x4");
+        var salidas = await Repos.Ingresos.ObtenerEstadisticasHorariasAsync(
+            1, new DateOnly(2026, 10, 1), MovimientoVehiculo.Salida, "sedán", "4x4");
+
+        Assert.Equal(24, entradas.Count);
+        Assert.Equal(Enumerable.Range(0, 24), entradas.Select(h => h.Hora));
+        Assert.Equal((1, 1, 0, 0), (
+            entradas[7].Total, entradas[7].TipoPrimario, entradas[7].TipoSecundario, entradas[7].Otros));
+        Assert.Equal(0, entradas[10].Total);
+        Assert.Equal((1, 1, 0, 0), (
+            salidas[10].Total, salidas[10].TipoPrimario, salidas[10].TipoSecundario, salidas[10].Otros));
+
+        var sinSalidas = await Repos.Ingresos.ObtenerEstadisticasHorariasAsync(
+            1, new DateOnly(2026, 10, 17), MovimientoVehiculo.Salida, "sedán", "4x4");
+        Assert.All(sinSalidas, hora => Assert.Equal(0, hora.Total));
+    }
+
+    [SkippableFact]
+    public async Task EstadisticasHorarias_ClasificaElTipoNoSeleccionadoComoOtros()
+    {
+        var datosDia = await Repos.Ingresos.ListarAsync();
+        Assert.Equal([3], datosDia.Where(i => i.IdParqueo == 1 && i.FechaHoraEntrada.Date == new DateTime(2026, 10, 2))
+            .Select(i => i.Consecutivo));
+
+        var resultado = await Repos.Ingresos.ObtenerEstadisticasHorariasAsync(
+            1, new DateOnly(2026, 10, 2), MovimientoVehiculo.Entrada, "sedán", "4x4");
+
+        Assert.Equal((1, 0, 0, 1), (
+            resultado[8].Total, resultado[8].TipoPrimario, resultado[8].TipoSecundario, resultado[8].Otros));
+    }
+
+    [SkippableFact]
+    public async Task EstadisticasHorarias_RechazaFiltrosInvalidos()
+    {
+        _ = Repos;
+        await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => Repos.Ingresos.ObtenerEstadisticasHorariasAsync(
+            0, new DateOnly(2026, 10, 1), MovimientoVehiculo.Entrada, "sedán", "4x4"));
+        await Assert.ThrowsAsync<ArgumentException>(() => Repos.Ingresos.ObtenerEstadisticasHorariasAsync(
+            1, new DateOnly(2026, 10, 1), MovimientoVehiculo.Entrada, "sedán", "sedán"));
+    }
+
+    [SkippableFact]
     public async Task ListadosDeIngresos_ParametrosInvalidos_LanzanArgumentException()
     {
         _ = Repos;

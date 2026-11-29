@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Mvc;
 using Parqueo.Api.Infraestructura;
+using Parqueo.Api.Hubs;
 using Parqueo.BusinessLogic;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -12,15 +13,22 @@ var builder = WebApplication.CreateBuilder(args);
 // Origen de datos de los repositorios: "Json" (predeterminado) o "BaseDatos".
 // Ejemplo: dotnet run --project Parqueo.Api -- --OrigenDatos=BaseDatos
 string textoOrigen = builder.Configuration["OrigenDatos"] ?? nameof(OrigenDatos.Json);
-if (!Enum.TryParse(textoOrigen, ignoreCase: true, out OrigenDatos origen))
-{
-    throw new InvalidOperationException($"OrigenDatos inválido: '{textoOrigen}'. Use Json o BaseDatos.");
-}
+OrigenDatos origenPredeterminado = LeerOrigenDatos(textoOrigen, "OrigenDatos");
+OrigenDatos origenAutomoviles = LeerOrigenDatos(
+    builder.Configuration["OrigenDatosPorRepositorio:Automoviles"], "OrigenDatosPorRepositorio:Automoviles", origenPredeterminado);
+OrigenDatos origenParqueos = LeerOrigenDatos(
+    builder.Configuration["OrigenDatosPorRepositorio:Parqueos"], "OrigenDatosPorRepositorio:Parqueos", origenPredeterminado);
+OrigenDatos origenIngresos = LeerOrigenDatos(
+    builder.Configuration["OrigenDatosPorRepositorio:Ingresos"], "OrigenDatosPorRepositorio:Ingresos", origenPredeterminado);
+bool usaArchivosJson = origenAutomoviles == OrigenDatos.Json
+    || origenParqueos == OrigenDatos.Json
+    || origenIngresos == OrigenDatos.Json;
 
 string? cadenaConexion = builder.Configuration.GetConnectionString("ParqueoDb");
 string carpetaJson = Path.GetFullPath(builder.Configuration["RutaDatosJson"] ?? "Datos", AppContext.BaseDirectory);
 
-builder.Services.AgregarRepositoriosParqueo(origen, cadenaConexion, carpetaJson);
+builder.Services.AgregarRepositoriosParqueo(
+    origenAutomoviles, origenParqueos, origenIngresos, cadenaConexion, carpetaJson);
 builder.Services
     .AddControllers(opciones =>
     {
@@ -44,6 +52,8 @@ builder.Services
     });
 builder.Services.AddProblemDetails();
 builder.Services.AddExceptionHandler<ManejadorExcepciones>();
+builder.Services.AddSignalR();
+builder.Services.AddScoped<NotificarCambiosIngresosAttribute>();
 builder.Services.AddOpenApi();
 
 var app = builder.Build();
@@ -57,7 +67,8 @@ app.Use(async (contexto, siguiente) =>
 {
     contexto.Response.OnStarting(() =>
     {
-        contexto.Response.Headers["X-Origen-Datos"] = origen.ToString();
+        contexto.Response.Headers["X-Origen-Datos"] = OrigenDeLaRuta(
+            contexto.Request.Path, origenAutomoviles, origenParqueos, origenIngresos, origenPredeterminado);
         return Task.CompletedTask;
     });
     await siguiente(contexto);
@@ -69,13 +80,42 @@ if (app.Environment.IsDevelopment())
 }
 
 app.MapControllers();
+app.MapHub<ActualizacionesIngresosHub>("/hubs/ingresos");
 
 app.Logger.LogInformation(
-    "Origen de datos: {Origen}{Detalle}",
-    origen,
-    origen == OrigenDatos.Json ? $" (carpeta {carpetaJson})" : string.Empty);
+    "Repositorios: Automoviles={OrigenAutomoviles}, Parqueos={OrigenParqueos}, Ingresos={OrigenIngresos}{DetalleJson}",
+    origenAutomoviles,
+    origenParqueos,
+    origenIngresos,
+    usaArchivosJson ? $" (carpeta {carpetaJson})" : string.Empty);
 
 app.Run();
+
+static OrigenDatos LeerOrigenDatos(string? valor, string clave, OrigenDatos predeterminado = OrigenDatos.Json)
+{
+    if (string.IsNullOrWhiteSpace(valor))
+    {
+        return predeterminado;
+    }
+
+    if (Enum.TryParse(valor, ignoreCase: true, out OrigenDatos origen) && Enum.IsDefined(origen))
+    {
+        return origen;
+    }
+
+    throw new InvalidOperationException($"{clave} inválido: '{valor}'. Use Json o BaseDatos.");
+}
+
+static string OrigenDeLaRuta(
+    PathString ruta,
+    OrigenDatos origenAutomoviles,
+    OrigenDatos origenParqueos,
+    OrigenDatos origenIngresos,
+    OrigenDatos origenPredeterminado) =>
+    ruta.StartsWithSegments("/api/automoviles") ? origenAutomoviles.ToString()
+    : ruta.StartsWithSegments("/api/parqueos") ? origenParqueos.ToString()
+    : ruta.StartsWithSegments("/api/ingresos") ? origenIngresos.ToString()
+    : origenPredeterminado.ToString();
 
 /// <summary>Visible para las pruebas de integración (WebApplicationFactory).</summary>
 public partial class Program;

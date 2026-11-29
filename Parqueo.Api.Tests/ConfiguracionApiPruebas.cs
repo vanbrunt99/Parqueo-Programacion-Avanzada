@@ -6,6 +6,28 @@ namespace Parqueo.Api.Tests;
 /// <summary>Pruebas de configuración del API que no necesitan una base de datos real.</summary>
 public sealed class ConfiguracionApiPruebas
 {
+    [Fact]
+    public async Task OrigenPorRepositorio_PermiteCombinarJsonYContextoYLoIndicaEnLasRespuestas()
+    {
+        using var carpeta = new CarpetaJsonTemporal();
+        using var fabrica = FabricaApi.ConOrigenes(
+            carpeta.Ruta,
+            "Host=127.0.0.1;Port=1;Database=inexistente;Username=nadie;Password=secreto-de-prueba;Timeout=3",
+            "Json", "BaseDatos", "Json");
+        using var cliente = fabrica.CreateClient();
+
+        var automoviles = await cliente.GetAsync("/api/automoviles");
+        var parqueos = await cliente.GetAsync("/api/parqueos");
+        var ingresos = await cliente.GetAsync("/api/ingresos");
+
+        Assert.Equal(HttpStatusCode.OK, automoviles.StatusCode);
+        Assert.Equal("Json", automoviles.Headers.GetValues("X-Origen-Datos").Single());
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, parqueos.StatusCode);
+        Assert.Equal("BaseDatos", parqueos.Headers.GetValues("X-Origen-Datos").Single());
+        Assert.Equal(HttpStatusCode.OK, ingresos.StatusCode);
+        Assert.Equal("Json", ingresos.Headers.GetValues("X-Origen-Datos").Single());
+    }
+
     /// <summary>
     /// Con una cadena de conexión a un puerto cerrado, el API debe responder 503. Esto
     /// demuestra además que usa la cadena configurada para la prueba (y no los User

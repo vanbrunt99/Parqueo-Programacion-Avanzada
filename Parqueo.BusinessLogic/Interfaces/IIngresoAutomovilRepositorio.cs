@@ -54,4 +54,16 @@ public interface IIngresoAutomovilRepositorio : IRepositorio<PrqIngresoAutomovil
         DateTime hasta,
         Paginacion? paginacion = null,
         CancellationToken cancelacion = default);
+
+    /// <summary>
+    /// Conteos por hora de entrada o salida para un parqueo y fecha local. Devuelve siempre
+    /// 24 filas (0 a 23), con el total, dos tipos seleccionados y la suma de los demás.
+    /// </summary>
+    Task<IReadOnlyList<EstadisticaVehiculosPorHora>> ObtenerEstadisticasHorariasAsync(
+        int idParqueo,
+        DateOnly fecha,
+        MovimientoVehiculo movimiento,
+        string tipoPrimario,
+        string tipoSecundario,
+        CancellationToken cancelacion = default);
 }

@@ -81,6 +81,48 @@ public sealed class IngresoAutomovilRepositorioJson : RepositorioJsonBase<PrqIng
         return await _generadorResumen.CrearAsync(seleccionados, this, cancelacion);
     }
 
+    public async Task<IReadOnlyList<EstadisticaVehiculosPorHora>> ObtenerEstadisticasHorariasAsync(
+        int idParqueo,
+        DateOnly fecha,
+        MovimientoVehiculo movimiento,
+        string tipoPrimario,
+        string tipoSecundario,
+        CancellationToken cancelacion = default)
+    {
+        ValidarConsultaHoraria(idParqueo, movimiento);
+        var ingresos = await LeerIngresosConNavegacionAsync(cancelacion);
+        IEnumerable<(int Hora, string Tipo)> eventos;
+        if (movimiento == MovimientoVehiculo.Entrada)
+        {
+            eventos = ingresos
+                .Where(i => i.IdParqueo == idParqueo && DateOnly.FromDateTime(i.FechaHoraEntrada) == fecha)
+                .Select(i => (i.FechaHoraEntrada.Hour, i.IdAutomovilNavigation.Tipo));
+        }
+        else
+        {
+            eventos = ingresos
+                .Where(i => i.IdParqueo == idParqueo
+                    && i.FechaHoraSalida is DateTime salida
+                    && DateOnly.FromDateTime(salida) == fecha)
+                .Select(i => (i.FechaHoraSalida!.Value.Hour, i.IdAutomovilNavigation.Tipo));
+        }
+
+        return GeneradorEstadisticasHorarias.Crear(eventos, tipoPrimario, tipoSecundario);
+    }
+
+    private static void ValidarConsultaHoraria(int idParqueo, MovimientoVehiculo movimiento)
+    {
+        if (idParqueo <= 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(idParqueo), "El parqueo debe ser mayor que cero.");
+        }
+
+        if (!Enum.IsDefined(movimiento))
+        {
+            throw new ArgumentOutOfRangeException(nameof(movimiento), "Indique Entrada o Salida.");
+        }
+    }
+
     private async Task<List<PrqIngresoAutomovil>> LeerIngresosConNavegacionAsync(CancellationToken cancelacion)
     {
         var ingresos = await LeerTodosAsync(cancelacion);

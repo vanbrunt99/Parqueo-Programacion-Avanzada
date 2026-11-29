@@ -77,6 +77,50 @@ public sealed class IngresoAutomovilRepositorioEf : RepositorioEfBase<PrqIngreso
         return await _generadorResumen.CrearAsync(ingresos, this, cancelacion);
     }
 
+    public async Task<IReadOnlyList<EstadisticaVehiculosPorHora>> ObtenerEstadisticasHorariasAsync(
+        int idParqueo,
+        DateOnly fecha,
+        MovimientoVehiculo movimiento,
+        string tipoPrimario,
+        string tipoSecundario,
+        CancellationToken cancelacion = default)
+    {
+        if (idParqueo <= 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(idParqueo), "El parqueo debe ser mayor que cero.");
+        }
+
+        if (!Enum.IsDefined(movimiento))
+        {
+            throw new ArgumentOutOfRangeException(nameof(movimiento), "Indique Entrada o Salida.");
+        }
+
+        DateTime inicio = fecha.ToDateTime(TimeOnly.MinValue);
+        DateTime fin = inicio.AddDays(1);
+        var consulta = Contexto.PrqIngresoAutomovils.AsNoTracking()
+            .Where(i => i.IdParqueo == idParqueo);
+
+        var eventos = new List<(int Hora, string Tipo)>();
+        if (movimiento == MovimientoVehiculo.Entrada)
+        {
+            var filas = await consulta
+                .Where(i => i.FechaHoraEntrada >= inicio && i.FechaHoraEntrada < fin)
+                .Select(i => new { Hora = i.FechaHoraEntrada.Hour, Tipo = i.IdAutomovilNavigation!.Tipo })
+                .ToListAsync(cancelacion);
+            eventos.AddRange(filas.Select(f => (f.Hora, f.Tipo)));
+        }
+        else
+        {
+            var filas = await consulta
+                .Where(i => i.FechaHoraSalida >= inicio && i.FechaHoraSalida < fin)
+                .Select(i => new { Hora = i.FechaHoraSalida!.Value.Hour, Tipo = i.IdAutomovilNavigation!.Tipo })
+                .ToListAsync(cancelacion);
+            eventos.AddRange(filas.Select(f => (f.Hora, f.Tipo)));
+        }
+
+        return GeneradorEstadisticasHorarias.Crear(eventos, tipoPrimario, tipoSecundario);
+    }
+
     private IQueryable<PrqIngresoAutomovil> IngresosConNavegacion() =>
         IncluirPropiedadesNavegacion(Entidades.AsNoTracking());
 }
