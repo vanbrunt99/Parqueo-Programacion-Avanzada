@@ -110,7 +110,7 @@ Navegador (vista Razor o maestro-detalle.js)
   → ClienteApiParqueo: HttpClient tipado de IHttpClientFactory, URL base = Api:UrlBase
   → API REST (Parqueo.Api, puerto 5246)
   → repositorios (Parqueo.BusinessLogic)
-  → JSON (Datos/) o PostgreSQL (esquema user_13), según OrigenDatos
+  → JSON (Datos/) o PostgreSQL (esquema user_13), según el origen configurado para cada repositorio
 ```
 
 El MVC no referencia los repositorios, el contexto de EF ni la cadena de conexión: todo lo
@@ -136,19 +136,21 @@ Son dos responsabilidades distintas, en dos archivos distintos:
 
 | Qué | Dónde | Valor entregado |
 |---|---|---|
-| Origen de datos que usa el API | `Parqueo.Api/appsettings.json` → `"OrigenDatos"` (`Json` o `BaseDatos`) | `Json` |
+| Origen de cada repositorio | `Parqueo.Api/appsettings.json` → `OrigenDatosPorRepositorio` | Automóviles: `Json`; Parqueos: `BaseDatos`; Ingresos: `Json` |
 | URL del API que consume el MVC | `Parqueo.Mvc/appsettings.json` → `"Api": { "UrlBase" }` | `http://localhost:5246/` |
 
-Para consultar PostgreSQL desde el MVC basta con cambiar `"OrigenDatos": "BaseDatos"` en
-`Parqueo.Api/appsettings.json` y reiniciar el API; el MVC no cambia. La cadena de conexión
-sigue en User Secrets (`ConnectionStrings:ParqueoDb`), nunca en `appsettings.json`.
+El API permite combinar fuentes en `OrigenDatosPorRepositorio`: por ejemplo, automóviles e
+ingresos desde JSON y parqueos desde PostgreSQL. El valor global `OrigenDatos` sirve de
+predeterminado si se omite una de esas tres entradas. La cadena de conexión sigue en User
+Secrets (`ConnectionStrings:ParqueoDb`), nunca en `appsettings.json`.
 
 ASP.NET Core aplica las fuentes de configuración en este orden (la última gana):
 `appsettings.json` → `appsettings.Development.json` → User Secrets (solo en Development) →
 variables de entorno → argumentos de línea de comandos. Por eso, para demostrar el valor de
 `appsettings.json`, el API se inicia **sin** `--OrigenDatos` y sin una variable de entorno
-`OrigenDatos`. Al arrancar, el API escribe en la consola `Origen de datos: Json (carpeta …)` o
-`Origen de datos: BaseDatos`, y cada respuesta trae el encabezado `X-Origen-Datos`. El pie de
+`OrigenDatos` ni `OrigenDatosPorRepositorio`. Al arrancar, el API registra el origen configurado
+para cada repositorio y cada respuesta trae `X-Origen-Datos` con la fuente usada por esa ruta.
+El pie de
 las páginas del MVC y el estado del maestro/detalle muestran el valor de ese encabezado
 recibido en cada respuesta, no una etiqueta fija.
 
@@ -156,7 +158,7 @@ Alternativa con los dos orígenes a la vez (dos procesos del API en puertos dist
 segundo MVC que apunta al segundo API):
 
 ```powershell
-dotnet run --project Parqueo.Api --launch-profile http --no-build -- --OrigenDatos=BaseDatos --urls=http://localhost:5247
+dotnet run --project Parqueo.Api --launch-profile http --no-build -- --OrigenDatosPorRepositorio:Automoviles=BaseDatos --OrigenDatosPorRepositorio:Parqueos=BaseDatos --OrigenDatosPorRepositorio:Ingresos=BaseDatos --urls=http://localhost:5247
 dotnet run --project Parqueo.Mvc --launch-profile http --no-build -- --Api:UrlBase=http://localhost:5247/ --urls=http://localhost:5131
 ```
 
@@ -252,8 +254,8 @@ instancia del profesor):
 ## Ejecutar el API
 
 ```powershell
-dotnet run --project Parqueo.Api --launch-profile http                              # origen JSON (predeterminado)
-dotnet run --project Parqueo.Api --launch-profile http -- --OrigenDatos=BaseDatos    # PostgreSQL con el secreto
+dotnet run --project Parqueo.Api --launch-profile http --no-build # mezcla del appsettings.json
+dotnet run --project Parqueo.Api --launch-profile http --no-build -- --OrigenDatosPorRepositorio:Automoviles=BaseDatos --OrigenDatosPorRepositorio:Parqueos=BaseDatos --OrigenDatosPorRepositorio:Ingresos=BaseDatos
 ```
 
 Para tener los dos orígenes levantados a la vez, compile una vez y use otro puerto para
@@ -266,8 +268,8 @@ dotnet run --project Parqueo.Api --launch-profile http --no-build -- --OrigenDat
 ```
 
 El API escucha en `http://localhost:5246`. Cada respuesta, incluidas las de error, trae el
-encabezado **`X-Origen-Datos`** con el valor `Json` o `BaseDatos`, para comprobar desde
-Postman qué origen respondió. En ambiente Development el documento OpenAPI queda en
+encabezado **`X-Origen-Datos`** con `Json` o `BaseDatos`, para comprobar desde Postman qué
+origen atendió esa ruta. En ambiente Development el documento OpenAPI queda en
 `http://localhost:5246/openapi/v1.json`.
 
 - **Origen JSON**: lee y escribe la copia de `Datos/` que el compilador coloca junto al
@@ -456,8 +458,8 @@ dotnet run --project Parqueo.AppConsole -- --OrigenDatos=BaseDatos --Crud=true
 
 Cada interfaz tiene dos implementaciones: `...RepositorioEf` (contexto de EF Core) y
 `...RepositorioJson` (archivos). `ConfiguracionServicios.AgregarRepositoriosParqueo`
-registra una u otra según `OrigenDatos`; quien usa las interfaces (los controladores del API
-y la consola) no cambia. La consulta por id carga las propiedades de navegación con
+registra la implementación elegida para cada interfaz; quien usa las interfaces (los
+controladores del API y la consola) no cambia. La consulta por id carga las propiedades de navegación con
 `Include`/`ThenInclude` en EF; la versión JSON lee los otros archivos y enlaza los objetos.
 
 Reglas de las consultas:

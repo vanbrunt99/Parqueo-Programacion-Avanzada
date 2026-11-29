@@ -1,0 +1,31 @@
+@model CuentaViewModel
+@{
+    ViewData["Title"] = "Ingresar";
+}
+<div class="row justify-content-center py-4">
+    <div class="col-12 col-md-8 col-lg-6">
+        <div class="card shadow-sm border-0">
+            <div class="card-body p-4 p-md-5">
+                <p class="text-uppercase small fw-semibold text-primary mb-2">Parqueo PRQ</p>
+                <h1 class="h3">Ingresar o crear una cuenta</h1>
+                <p class="text-muted">Use su cuenta Google. La primera vez se crea un perfil local con acceso de solo lectura.</p>
+                @if (!string.IsNullOrWhiteSpace(Model.Mensaje))
+                {
+                    <div class="alert alert-info" role="status">@Model.Mensaje</div>
+                }
+                @if (Model.GoogleConfigurado)
+                {
+                    <form asp-action="IniciarConGoogle" method="post">
+                        <input type="hidden" name="returnUrl" value="@Model.ReturnUrl" />
+                        <button type="submit" class="btn btn-dark w-100">Continuar con Google</button>
+                    </form>
+                }
+                else
+                {
+                    <div class="alert alert-warning" role="status">El inicio de sesión todavía no está habilitado en este entorno. Contacte a la persona administradora.</div>
+                }
+                <p class="small text-muted mt-3 mb-0">Los perfiles de cajero y administrador los asigna una persona administradora.</p>
+            </div>
+        </div>
+    </div>
+</div>

@@ -1,8 +1,10 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Rendering;
 using Parqueo.Mvc.Infraestructura;
 using Parqueo.Mvc.Modelos;
 using Parqueo.Mvc.Servicios;
+using Parqueo.Model.Entidades;
 
 namespace Parqueo.Mvc.Controladores;
 
@@ -22,6 +24,7 @@ public sealed class IngresosController : ControladorBase
     {
     }
 
+    [AllowAnonymous]
     [HttpGet]
     public async Task<IActionResult> Index(int pagina = 1, int tamanoPagina = TamanoPaginaPredeterminado, CancellationToken cancelacion = default)
     {
@@ -43,6 +46,7 @@ public sealed class IngresosController : ControladorBase
         return View(resultado);
     }
 
+    [AllowAnonymous]
     [HttpGet]
     public async Task<IActionResult> Detalles(int id, string? volver, CancellationToken cancelacion)
     {
@@ -62,6 +66,7 @@ public sealed class IngresosController : ControladorBase
         return View(respuesta.Datos);
     }
 
+    [Authorize(Roles = RolesParqueo.Cajero + "," + RolesParqueo.Administrador)]
     [HttpGet]
     public async Task<IActionResult> Crear(int? idAutomovil, string? volver, CancellationToken cancelacion)
     {
@@ -70,6 +75,7 @@ public sealed class IngresosController : ControladorBase
         return await MostrarFormularioAsync(formulario, cancelacion);
     }
 
+    [Authorize(Roles = RolesParqueo.Cajero + "," + RolesParqueo.Administrador)]
     [HttpPost]
     public async Task<IActionResult> Crear(IngresoFormularioViewModel formulario, string? volver, CancellationToken cancelacion)
     {
@@ -90,6 +96,127 @@ public sealed class IngresosController : ControladorBase
         return await MostrarFormularioAsync(formulario, cancelacion);
     }
 
+    /// <summary>El cajero puede cerrar una estancia; los campos originales se recuperan del API.</summary>
+    [Authorize(Roles = RolesParqueo.Cajero + "," + RolesParqueo.Administrador)]
+    [HttpGet]
+    public async Task<IActionResult> RegistrarSalida(int id, string? volver, CancellationToken cancelacion)
+    {
+        var respuesta = await Api.ObtenerIngresoAsync(id, cancelacion);
+        RegistrarOrigen(respuesta);
+        if (respuesta.NoEncontrado)
+        {
+            return NoEncontrado("Ingreso no encontrado", $"El API no tiene un ingreso con consecutivo {id}.");
+        }
+
+        if (!respuesta.Exito)
+        {
+            return ErrorApi(respuesta);
+        }
+
+        if (respuesta.Datos!.FechaHoraSalida is not null)
+        {
+            Aviso("Este ingreso ya tiene registrada la salida.");
+            return RedirectToAction(nameof(Detalles), new { id, volver });
+        }
+
+        ViewData["Volver"] = UrlVolver(volver);
+        return View(new RegistrarSalidaViewModel
+        {
+            Consecutivo = id,
+            Ingreso = respuesta.Datos,
+            FechaHoraSalida = DateTime.SpecifyKind(
+                TimeZoneInfo.ConvertTime(DateTimeOffset.UtcNow, TimeZoneInfo.FindSystemTimeZoneById("America/Costa_Rica")).DateTime,
+                DateTimeKind.Unspecified),
+            Volver = volver,
+        });
+    }
+
+    [Authorize(Roles = RolesParqueo.Cajero + "," + RolesParqueo.Administrador)]
+    [HttpPost]
+    public async Task<IActionResult> RegistrarSalida(int id, RegistrarSalidaViewModel formulario, string? volver, CancellationToken cancelacion)
+    {
+        formulario.Consecutivo = id;
+        formulario.Volver = volver;
+        var actual = await Api.ObtenerIngresoAsync(id, cancelacion);
+        RegistrarOrigen(actual);
+        if (actual.NoEncontrado)
+        {
+            return NoEncontrado("Ingreso no encontrado", $"El ingreso {id} ya no existe en el API.");
+        }
+
+        if (!actual.Exito)
+        {
+            return ErrorApi(actual);
+        }
+
+        formulario.Ingreso = actual.Datos;
+        if (actual.Datos!.FechaHoraSalida is not null)
+        {
+            ModelState.AddModelError(nameof(formulario.FechaHoraSalida), "Este ingreso ya tiene salida registrada.");
+        }
+
+        if (formulario.FechaHoraSalida is DateTime salida)
+        {
+            if (salida.Kind != DateTimeKind.Unspecified)
+            {
+                ModelState.AddModelError(nameof(formulario.FechaHoraSalida), "La fecha debe indicarse en hora local de Costa Rica, sin zona horaria.");
+            }
+            else if (salida <= actual.Datos.FechaHoraEntrada)
+            {
+                ModelState.AddModelError(nameof(formulario.FechaHoraSalida), "La salida debe ser posterior a la entrada.");
+            }
+        }
+
+        if (!ModelState.IsValid)
+        {
+            ViewData["Volver"] = UrlVolver(volver);
+            return View(formulario);
+        }
+
+        var ingreso = actual.Datos;
+        var solicitud = new IngresoSolicitudApi(
+            ingreso.Parqueo.Id,
+            ingreso.Automovil.Id,
+            DateTime.SpecifyKind(ingreso.FechaHoraEntrada, DateTimeKind.Unspecified),
+            DateTime.SpecifyKind(formulario.FechaHoraSalida!.Value, DateTimeKind.Unspecified));
+        var guardado = await Api.ActualizarIngresoAsync(id, solicitud, cancelacion);
+        RegistrarOrigen(guardado);
+        if (guardado.Exito)
+        {
+            Aviso($"Se registró la salida del ingreso #{id}; el API calculó duración y cobro.");
+            return RedirectToAction(nameof(Detalles), new { id, volver });
+        }
+
+        if (guardado.NoEncontrado)
+        {
+            return NoEncontrado("Ingreso no encontrado", $"El ingreso {id} ya no existe en el API.");
+        }
+
+        AgregarErroresApi(guardado, [nameof(formulario.FechaHoraSalida)]);
+        ViewData["Volver"] = UrlVolver(volver);
+        return View(formulario);
+    }
+
+    /// <summary>Resumen de ingresos cerrados y cargos calculados por el API.</summary>
+    [Authorize(Roles = RolesParqueo.Cajero + "," + RolesParqueo.Administrador)]
+    [HttpGet]
+    public async Task<IActionResult> Cobros(CancellationToken cancelacion)
+    {
+        var respuesta = await Api.ListarTodosLosIngresosAsync(cancelacion);
+        RegistrarOrigen(respuesta);
+        if (!respuesta.Exito)
+        {
+            return ErrorApi(respuesta);
+        }
+
+        var cerrados = respuesta.Datos!
+            .Where(ingreso => ingreso.FechaHoraSalida is not null)
+            .OrderByDescending(ingreso => ingreso.FechaHoraSalida)
+            .ToArray();
+        return View(new CobrosViewModel(cerrados));
+    }
+
+    [Authorize(Roles = RolesParqueo.Administrador)]
     [HttpGet]
     public async Task<IActionResult> Editar(int id, string? volver, CancellationToken cancelacion)
     {
@@ -109,6 +236,7 @@ public sealed class IngresosController : ControladorBase
         return await MostrarFormularioAsync(IngresoFormularioViewModel.Desde(respuesta.Datos!), cancelacion);
     }
 
+    [Authorize(Roles = RolesParqueo.Administrador)]
     [HttpPost]
     public async Task<IActionResult> Editar(int id, IngresoFormularioViewModel formulario, string? volver, CancellationToken cancelacion)
     {
@@ -135,6 +263,7 @@ public sealed class IngresosController : ControladorBase
         return await MostrarFormularioAsync(formulario, cancelacion);
     }
 
+    [Authorize(Roles = RolesParqueo.Administrador)]
     [HttpGet]
     public async Task<IActionResult> Borrar(int id, string? volver, CancellationToken cancelacion)
     {
@@ -154,6 +283,7 @@ public sealed class IngresosController : ControladorBase
         return View(new BorrarIngresoViewModel(respuesta.Datos!));
     }
 
+    [Authorize(Roles = RolesParqueo.Administrador)]
     [HttpPost]
     [ActionName("Borrar")]
     public async Task<IActionResult> BorrarConfirmado(int id, string? volver, CancellationToken cancelacion)

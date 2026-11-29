@@ -5,7 +5,10 @@
 }
 <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
     <h1 class="h3 mb-0">Ingresos de automóviles</h1>
-    <a class="btn btn-success" asp-action="Crear" asp-route-volver="@volver">Registrar ingreso</a>
+    @if (User.IsInRole(RolesParqueo.Cajero) || User.IsInRole(RolesParqueo.Administrador))
+    {
+        <a class="btn btn-success" asp-action="Crear" asp-route-volver="@volver">Registrar ingreso</a>
+    }
 </div>
 <p class="text-muted">Datos de <code>GET /api/ingresos</code>. La duración y el monto los calcula el API y quedan pendientes mientras no haya salida.</p>
 
@@ -42,8 +45,15 @@ else
                         <td class="numero">@Formatos.Colones(ingreso.MontoTotalAPagar)</td>
                         <td class="text-end text-nowrap">
                             <a class="btn btn-sm btn-outline-primary" asp-action="Detalles" asp-route-id="@ingreso.Consecutivo" asp-route-volver="@volver">Detalles</a>
-                            <a class="btn btn-sm btn-outline-secondary" asp-action="Editar" asp-route-id="@ingreso.Consecutivo" asp-route-volver="@volver">Editar</a>
-                            <a class="btn btn-sm btn-outline-danger" asp-action="Borrar" asp-route-id="@ingreso.Consecutivo" asp-route-volver="@volver">Borrar</a>
+                            @if (ingreso.FechaHoraSalida is null && (User.IsInRole(RolesParqueo.Cajero) || User.IsInRole(RolesParqueo.Administrador)))
+                            {
+                                <a class="btn btn-sm btn-outline-success" asp-action="RegistrarSalida" asp-route-id="@ingreso.Consecutivo" asp-route-volver="@volver">Registrar salida</a>
+                            }
+                            @if (User.IsInRole(RolesParqueo.Administrador))
+                            {
+                                <a class="btn btn-sm btn-outline-secondary" asp-action="Editar" asp-route-id="@ingreso.Consecutivo" asp-route-volver="@volver">Editar</a>
+                                <a class="btn btn-sm btn-outline-danger" asp-action="Borrar" asp-route-id="@ingreso.Consecutivo" asp-route-volver="@volver">Borrar</a>
+                            }
                         </td>
                     </tr>
                 }

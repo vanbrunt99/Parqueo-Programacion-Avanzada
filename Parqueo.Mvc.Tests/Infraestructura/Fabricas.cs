@@ -1,9 +1,15 @@
 using System.Net;
+using System.Security.Claims;
+using System.Text.Encodings.Web;
 using System.Text.RegularExpressions;
+using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
+using Microsoft.Extensions.Options;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using Parqueo.Mvc.Servicios;
 
 namespace Parqueo.Mvc.Tests.Infraestructura;
@@ -64,17 +70,67 @@ public sealed class MvcEnMemoria : WebApplicationFactory<Parqueo.Mvc.Controlador
     {
         builder.UseEnvironment("Pruebas");
         builder.UseSetting("Api:UrlBase", _urlApi);
-        if (_api is not null)
+        // Valores ficticios para que el proveedor OAuth valide sus opciones durante el host de pruebas.
+        builder.UseSetting("Authentication:Google:ClientId", "cliente-falso-de-pruebas");
+        builder.UseSetting("Authentication:Google:ClientSecret", "secreto-falso-de-pruebas");
+        var manejador = _api?.Server.CreateHandler();
+        builder.ConfigureTestServices(servicios =>
         {
-            var manejador = _api.Server.CreateHandler();
-            builder.ConfigureTestServices(servicios =>
-                servicios.AddHttpClient<ClienteApiParqueo>().ConfigurePrimaryHttpMessageHandler(() => manejador));
-        }
+            servicios.AddSingleton<IDataProtectionProvider>(new EphemeralDataProtectionProvider());
+            servicios.AddAuthentication(opciones =>
+                {
+                    opciones.DefaultAuthenticateScheme = AutenticacionPruebas.Esquema;
+                    opciones.DefaultChallengeScheme = AutenticacionPruebas.Esquema;
+                    opciones.DefaultForbidScheme = AutenticacionPruebas.Esquema;
+                })
+                .AddScheme<AuthenticationSchemeOptions, AutenticacionPruebas>(AutenticacionPruebas.Esquema, _ => { });
+
+            if (manejador is not null)
+            {
+                servicios.AddHttpClient<ClienteApiParqueo>().ConfigurePrimaryHttpMessageHandler(() => manejador);
+            }
+        });
     }
 
     /// <summary>Cliente del navegador simulado: conserva cookies y no sigue redirecciones.</summary>
-    public HttpClient CrearNavegador() =>
-        CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false, HandleCookies = true });
+    public HttpClient CrearNavegador(string perfil = Parqueo.Model.Entidades.RolesParqueo.Administrador)
+    {
+        var cliente = CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false, HandleCookies = true });
+        cliente.DefaultRequestHeaders.Add("X-Prueba-Perfil", perfil);
+        return cliente;
+    }
+}
+
+/// <summary>Autenticación aislada de pruebas. No usa Google ni una cuenta real.</summary>
+public sealed class AutenticacionPruebas : AuthenticationHandler<AuthenticationSchemeOptions>
+{
+    public const string Esquema = "Parqueo.Pruebas";
+
+    public AutenticacionPruebas(
+        IOptionsMonitor<AuthenticationSchemeOptions> options,
+        ILoggerFactory logger,
+        UrlEncoder encoder)
+        : base(options, logger, encoder)
+    {
+    }
+
+    protected override Task<AuthenticateResult> HandleAuthenticateAsync()
+    {
+        string perfil = Request.Headers["X-Prueba-Perfil"].FirstOrDefault() ?? Parqueo.Model.Entidades.RolesParqueo.Administrador;
+        if (string.Equals(perfil, "Anonimo", StringComparison.OrdinalIgnoreCase))
+        {
+            return Task.FromResult(AuthenticateResult.NoResult());
+        }
+
+        var identidad = new ClaimsIdentity(
+            [
+                new Claim(ClaimTypes.NameIdentifier, "usuario-prueba"),
+                new Claim(ClaimTypes.Name, "prueba@local.test"),
+                new Claim(ClaimTypes.Role, perfil),
+            ],
+            Esquema);
+        return Task.FromResult(AuthenticateResult.Success(new AuthenticationTicket(new ClaimsPrincipal(identidad), Esquema)));
+    }
 }
 
 /// <summary>Origen de datos con el que se levanta el API en una clase de pruebas.</summary>
@@ -109,6 +165,9 @@ public sealed class OrigenJson : OrigenPruebas
     public override ApiEnMemoria CrearApi() => new(new()
     {
         ["OrigenDatos"] = "Json",
+        ["OrigenDatosPorRepositorio:Automoviles"] = "Json",
+        ["OrigenDatosPorRepositorio:Parqueos"] = "Json",
+        ["OrigenDatosPorRepositorio:Ingresos"] = "Json",
         ["RutaDatosJson"] = Carpeta,
     });
 
@@ -143,6 +202,9 @@ public sealed class OrigenBaseDatos : OrigenPruebas
     public override ApiEnMemoria CrearApi() => new(new()
     {
         ["OrigenDatos"] = "BaseDatos",
+        ["OrigenDatosPorRepositorio:Automoviles"] = "BaseDatos",
+        ["OrigenDatosPorRepositorio:Parqueos"] = "BaseDatos",
+        ["OrigenDatosPorRepositorio:Ingresos"] = "BaseDatos",
         ["ConnectionStrings:ParqueoDb"] = Cadena,
     });
 }

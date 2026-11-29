@@ -54,3 +54,27 @@ tr.fila-seleccionable:focus-visible {
 #tabla-detalle td:nth-child(5) {
   white-space: nowrap;
 }
+/* Panel de gráficas horarias del Trabajo en Clase 05. */
+.page-heading { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
+.eyebrow, .chart-kicker { color: #63708a; font-size: .75rem; font-weight: 700; letter-spacing: .09em; text-transform: uppercase; }
+.live-badge { display: inline-flex; align-items: center; gap: .5rem; border: 1px solid #c9eadb; border-radius: 999px; background: #f0fbf5; color: #157347; padding: .5rem .85rem; font-size: .82rem; white-space: nowrap; }
+.live-dot { width: .55rem; height: .55rem; border-radius: 50%; background: #1caa6c; box-shadow: 0 0 0 4px #d9f4e7; }
+.filter-card, .chart-card { border: 1px solid #e3e8f0; border-radius: 1rem; box-shadow: 0 6px 24px rgb(21 39 74 / 5%); }
+.filter-card .card-body { padding: 1.35rem; }
+.chart-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; }
+.chart-card { min-width: 0; padding: 1.1rem 1.2rem .9rem; background: #fff; }
+.chart-card-total { grid-column: 1 / -1; }
+.chart-card-heading { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
+.chart-card-heading h2 { margin: 0; font-size: 1.05rem; font-weight: 650; color: #18233a; }
+.chart-card-heading .chart-kicker { margin: 0 0 .3rem; }
+.chart-total { color: #1d3158; font-size: 1.5rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+.hour-chart { display: block; width: 100%; height: auto; margin-top: .7rem; overflow: visible; }
+.chart-grid-line { stroke: #e8edf4; stroke-width: 1; }
+.chart-axis-label { fill: #758198; font-size: 11px; font-family: inherit; }
+.empty-chart-state { border: 1px dashed #ccd5e2; border-radius: 1rem; padding: 2rem; background: #fbfcfe; color: #526078; }
+@media (max-width: 767.98px) {
+  .page-heading { align-items: flex-start; flex-direction: column; }
+  .chart-grid { grid-template-columns: 1fr; }
+  .chart-card-total { grid-column: auto; }
+  .live-badge { white-space: normal; }
+}

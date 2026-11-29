@@ -1,0 +1,25 @@
+@model RegistrarSalidaViewModel
+@{
+    ViewData["Title"] = $"Registrar salida · ingreso #{Model.Consecutivo}";
+    var ingreso = Model.Ingreso!;
+}
+<h1 class="h3 mb-3">Registrar salida del ingreso #@Model.Consecutivo</h1>
+<div class="alert alert-info">
+    Automóvil: <strong>#@ingreso.Automovil.Id · @ingreso.Automovil.Fabricante @ingreso.Automovil.Color</strong><br />
+    Parqueo: <strong>#@ingreso.Parqueo.Id · @ingreso.Parqueo.Nombre</strong><br />
+    Entrada: <strong>@Formatos.FechaHora(ingreso.FechaHoraEntrada)</strong>
+</div>
+<form asp-action="RegistrarSalida" asp-route-id="@Model.Consecutivo" asp-route-volver="@Model.Volver" method="post" class="card card-body col-lg-7">
+    <div asp-validation-summary="ModelOnly" class="alert alert-danger" role="alert"></div>
+    <div class="mb-3">
+        <label asp-for="FechaHoraSalida" class="form-label"></label>
+        <input asp-for="FechaHoraSalida" type="datetime-local" class="form-control" step="60" />
+        <span asp-validation-for="FechaHoraSalida" class="text-danger"></span>
+        <div class="form-text">Hora local de Costa Rica. El API calculará la duración y el monto según la tarifa del parqueo.</div>
+    </div>
+    <div class="d-flex gap-2">
+        <button type="submit" class="btn btn-success">Registrar salida y calcular cobro</button>
+        <a class="btn btn-outline-secondary" href="@ViewData["Volver"]">Cancelar</a>
+    </div>
+</form>
+@section Scripts { <partial name="_ValidationScriptsPartial" /> }

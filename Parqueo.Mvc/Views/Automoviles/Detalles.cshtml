@@ -6,8 +6,11 @@
 <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
     <h1 class="h3 mb-0">Automóvil #@Model.Id</h1>
     <div class="d-flex gap-2">
-        <a class="btn btn-outline-secondary" asp-action="Editar" asp-route-id="@Model.Id" asp-route-volver="@ViewData["Volver"]">Editar</a>
-        <a class="btn btn-outline-danger" asp-action="Borrar" asp-route-id="@Model.Id" asp-route-volver="@ViewData["Volver"]">Borrar</a>
+        @if (User.IsInRole(RolesParqueo.Administrador))
+        {
+            <a class="btn btn-outline-secondary" asp-action="Editar" asp-route-id="@Model.Id" asp-route-volver="@ViewData["Volver"]">Editar</a>
+            <a class="btn btn-outline-danger" asp-action="Borrar" asp-route-id="@Model.Id" asp-route-volver="@ViewData["Volver"]">Borrar</a>
+        }
         <a class="btn btn-outline-primary" href="@ViewData["Volver"]">Volver al listado</a>
     </div>
 </div>
@@ -59,5 +62,8 @@ else
         </table>
     </div>
 }
-<a class="btn btn-sm btn-outline-success" asp-controller="Ingresos" asp-action="Crear" asp-route-idAutomovil="@Model.Id"
-   asp-route-volver="@(Context.Request.Path + Context.Request.QueryString)">Registrar ingreso de este automóvil</a>
+@if (User.IsInRole(RolesParqueo.Cajero) || User.IsInRole(RolesParqueo.Administrador))
+{
+    <a class="btn btn-sm btn-outline-success" asp-controller="Ingresos" asp-action="Crear" asp-route-idAutomovil="@Model.Id"
+       asp-route-volver="@(Context.Request.Path + Context.Request.QueryString)">Registrar ingreso de este automóvil</a>
+}

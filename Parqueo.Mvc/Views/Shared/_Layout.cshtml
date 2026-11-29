@@ -24,7 +24,31 @@
                         <li class="nav-item"><a class="nav-link" asp-controller="Inicio" asp-action="Index">Inicio</a></li>
                         <li class="nav-item"><a class="nav-link" asp-controller="Automoviles" asp-action="Index">Automóviles</a></li>
                         <li class="nav-item"><a class="nav-link" asp-controller="Ingresos" asp-action="Index">Ingresos</a></li>
+                        @if (User.IsInRole(RolesParqueo.Cajero) || User.IsInRole(RolesParqueo.Administrador))
+                        {
+                            <li class="nav-item"><a class="nav-link" asp-controller="Ingresos" asp-action="Cobros">Cobros</a></li>
+                        }
+                        <li class="nav-item"><a class="nav-link" asp-controller="Graficas" asp-action="Index">Gráficas en tiempo real</a></li>
                         <li class="nav-item"><a class="nav-link" asp-controller="MaestroDetalle" asp-action="Index">Maestro / detalle</a></li>
+                    </ul>
+                    <ul class="navbar-nav align-items-sm-center gap-sm-2">
+                        @if (User.Identity?.IsAuthenticated == true)
+                        {
+                            @if (User.IsInRole(RolesParqueo.Administrador))
+                            {
+                                <li class="nav-item"><a class="nav-link" asp-controller="Administracion" asp-action="Usuarios">Usuarios</a></li>
+                            }
+                            <li class="nav-item"><span class="navbar-text small">@User.Identity.Name</span></li>
+                            <li class="nav-item">
+                                <form asp-controller="Cuenta" asp-action="Salir" method="post">
+                                    <button type="submit" class="btn btn-sm btn-outline-light">Salir</button>
+                                </form>
+                            </li>
+                        }
+                        else
+                        {
+                            <li class="nav-item"><a class="btn btn-sm btn-outline-light" asp-controller="Cuenta" asp-action="Ingreso">Ingresar</a></li>
+                        }
                     </ul>
                 </div>
             </div>

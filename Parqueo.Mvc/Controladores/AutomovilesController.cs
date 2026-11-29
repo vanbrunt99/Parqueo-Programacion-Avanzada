@@ -1,4 +1,6 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Parqueo.Model.Entidades;
 using Parqueo.Mvc.Infraestructura;
 using Parqueo.Mvc.Modelos;
 using Parqueo.Mvc.Servicios;
@@ -86,6 +88,7 @@ public sealed class AutomovilesController : ControladorBase
         return View(respuesta.Datos);
     }
 
+    [Authorize(Roles = RolesParqueo.Administrador)]
     [HttpGet]
     public IActionResult Crear(string? volver)
     {
@@ -93,6 +96,7 @@ public sealed class AutomovilesController : ControladorBase
         return View(new AutomovilFormularioViewModel { Tipos = TiposAutomovil.Opciones() });
     }
 
+    [Authorize(Roles = RolesParqueo.Administrador)]
     [HttpPost]
     public async Task<IActionResult> Crear(AutomovilFormularioViewModel formulario, string? volver, CancellationToken cancelacion)
     {
@@ -115,6 +119,7 @@ public sealed class AutomovilesController : ControladorBase
         return View(formulario);
     }
 
+    [Authorize(Roles = RolesParqueo.Administrador)]
     [HttpGet]
     public async Task<IActionResult> Editar(int id, string? volver, CancellationToken cancelacion)
     {
@@ -137,6 +142,7 @@ public sealed class AutomovilesController : ControladorBase
     }
 
     /// <summary>Guarda la edición con PUT sobre el id de la URL (no crea un registro nuevo).</summary>
+    [Authorize(Roles = RolesParqueo.Administrador)]
     [HttpPost]
     public async Task<IActionResult> Editar(int id, AutomovilFormularioViewModel formulario, string? volver, CancellationToken cancelacion)
     {
@@ -166,6 +172,7 @@ public sealed class AutomovilesController : ControladorBase
     }
 
     /// <summary>Confirmación de borrado (GET no borra nada).</summary>
+    [Authorize(Roles = RolesParqueo.Administrador)]
     [HttpGet]
     public async Task<IActionResult> Borrar(int id, string? volver, CancellationToken cancelacion)
     {
@@ -189,6 +196,7 @@ public sealed class AutomovilesController : ControladorBase
     /// Borra con DELETE. Si el automóvil tiene ingresos, el API responde 409 y se muestra el
     /// conflicto: no se borran ingresos a escondidas.
     /// </summary>
+    [Authorize(Roles = RolesParqueo.Administrador)]
     [HttpPost]
     [ActionName("Borrar")]
     public async Task<IActionResult> BorrarConfirmado(int id, string? volver, CancellationToken cancelacion)

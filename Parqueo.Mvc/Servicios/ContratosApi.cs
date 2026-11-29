@@ -71,3 +71,19 @@ public sealed record PaginaApi<T>(IReadOnlyList<T> Registros, int Pagina, int Ta
 
     public int Hasta => Desde == 0 ? 0 : Desde + Registros.Count - 1;
 }
+
+/// <summary>Respuesta del API para cada hora del panel de monitoreo.</summary>
+public sealed record EstadisticaVehiculosPorHoraApi(
+    int Hora,
+    int Total,
+    int TipoPrimario,
+    int TipoSecundario,
+    int Otros);
+
+public sealed record EstadisticasHorariasApi(
+    int IdParqueo,
+    DateOnly Fecha,
+    string Movimiento,
+    string TipoPrimario,
+    string TipoSecundario,
+    IReadOnlyList<EstadisticaVehiculosPorHoraApi> Horas);

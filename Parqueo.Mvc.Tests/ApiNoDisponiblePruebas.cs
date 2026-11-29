@@ -76,6 +76,9 @@ public sealed class ApiNoDisponiblePruebas : IDisposable
         using var api = new ApiEnMemoria(new()
         {
             ["OrigenDatos"] = "BaseDatos",
+            ["OrigenDatosPorRepositorio:Automoviles"] = "BaseDatos",
+            ["OrigenDatosPorRepositorio:Parqueos"] = "BaseDatos",
+            ["OrigenDatosPorRepositorio:Ingresos"] = "BaseDatos",
             ["ConnectionStrings:ParqueoDb"] = "Host=127.0.0.1;Port=1;Database=nada;Username=nadie;Password=nada;Timeout=2",
         });
         using var mvc = new MvcEnMemoria(api);

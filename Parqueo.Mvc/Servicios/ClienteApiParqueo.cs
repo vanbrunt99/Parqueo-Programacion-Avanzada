@@ -94,6 +94,10 @@ public sealed class ClienteApiParqueo
             Ruta("api/ingresos", ("pagina", pagina.ToString(CultureInfo.InvariantCulture)), ("tamanoPagina", tamanoPagina.ToString(CultureInfo.InvariantCulture))),
             pagina, tamanoPagina, cancelacion);
 
+    /// <summary>Recorre todas las páginas de ingresos (por ejemplo, para la pantalla de cobros).</summary>
+    public Task<RespuestaApi<IReadOnlyList<IngresoApi>>> ListarTodosLosIngresosAsync(CancellationToken cancelacion) =>
+        ListarTodoAsync((pagina, token) => ListarIngresosAsync(pagina, TamanoMaximoPagina, token), cancelacion);
+
     public Task<RespuestaApi<IngresoApi>> ObtenerIngresoAsync(int consecutivo, CancellationToken cancelacion) =>
         EnviarAsync<IngresoApi>(new HttpRequestMessage(HttpMethod.Get, $"api/ingresos/{consecutivo}"), cancelacion);
 
@@ -105,6 +109,22 @@ public sealed class ClienteApiParqueo
 
     public Task<RespuestaApi<bool>> BorrarIngresoAsync(int consecutivo, CancellationToken cancelacion) =>
         BorrarAsync($"api/ingresos/{consecutivo}", cancelacion);
+
+    /// <summary>GET /api/ingresos/estadisticas-horarias para la gráfica del parqueo.</summary>
+    public Task<RespuestaApi<EstadisticasHorariasApi>> ObtenerEstadisticasHorariasAsync(
+        int idParqueo,
+        DateOnly fecha,
+        string movimiento,
+        string tipoPrimario,
+        string tipoSecundario,
+        CancellationToken cancelacion) =>
+        EnviarAsync<EstadisticasHorariasApi>(new HttpRequestMessage(HttpMethod.Get, Ruta(
+            "api/ingresos/estadisticas-horarias",
+            ("idParqueo", idParqueo.ToString(CultureInfo.InvariantCulture)),
+            ("fecha", fecha.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)),
+            ("movimiento", movimiento),
+            ("tipoPrimario", tipoPrimario),
+            ("tipoSecundario", tipoSecundario))), cancelacion);
 
     // ------------------------------------------------------------------ Auxiliares
 

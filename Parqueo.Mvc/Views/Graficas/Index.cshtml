@@ -1,0 +1,130 @@
+@model GraficasViewModel
+@using System.Text.Json
+@{
+    ViewData["Title"] = "Monitoreo de vehículos";
+    var serializadas = JsonSerializer.Serialize(Model.Estadisticas?.Horas ?? []);
+}
+
+<div class="page-heading mb-4">
+    <div>
+        <p class="eyebrow mb-1">Operación del parqueo</p>
+        <h1 class="h2 mb-2">Monitoreo de vehículos por hora</h1>
+        <p class="text-muted mb-0">Consulte las entradas o salidas de un parqueo y compare el total con tres grupos de vehículos.</p>
+    </div>
+    <span class="live-badge"><span class="live-dot"></span> Actualización automática para hoy</span>
+</div>
+
+<form method="get" asp-controller="Graficas" asp-action="Index" class="card filter-card mb-4">
+    <div class="card-body">
+        <div class="row g-3 align-items-end">
+            <div class="col-12 col-md-3">
+                <label for="provincia" class="form-label">Provincia</label>
+                <select id="provincia" name="provincia" class="form-select">
+                    @foreach (var provincia in Model.Provincias)
+                    {
+                        <option value="@provincia" selected="@(provincia == Model.Provincia)">@provincia</option>
+                    }
+                </select>
+            </div>
+            <div class="col-12 col-md-3">
+                <label for="idParqueo" class="form-label">Parqueo</label>
+                <select id="idParqueo" name="idParqueo" class="form-select" required>
+                    @foreach (var parqueo in Model.Parqueos)
+                    {
+                        <option value="@parqueo.Value" selected="@parqueo.Selected">@parqueo.Text</option>
+                    }
+                </select>
+            </div>
+            <div class="col-12 col-md-2">
+                <label for="fecha" class="form-label">Fecha</label>
+                <input id="fecha" name="fecha" type="date" class="form-control" value="@Model.Fecha.ToString("yyyy-MM-dd")" required />
+            </div>
+            <fieldset class="col-12 col-md-2">
+                <legend class="form-label">Movimiento</legend>
+                <div class="btn-group w-100" role="group" aria-label="Tipo de movimiento">
+                    <input type="radio" class="btn-check" name="movimiento" id="entrada" value="Entrada" checked="@(Model.Movimiento == "Entrada")" />
+                    <label class="btn btn-outline-primary" for="entrada">Entradas</label>
+                    <input type="radio" class="btn-check" name="movimiento" id="salida" value="Salida" checked="@(Model.Movimiento == "Salida")" />
+                    <label class="btn btn-outline-primary" for="salida">Salidas</label>
+                </div>
+            </fieldset>
+            <div class="col-12 col-md-2">
+                <button type="submit" class="btn btn-primary w-100">Consultar</button>
+            </div>
+            <div class="col-12 col-md-6">
+                <label for="tipoPrimario" class="form-label">Primer tipo para detallar</label>
+                <select id="tipoPrimario" name="tipoPrimario" class="form-select">
+                    @foreach (var tipo in new[] { "sedán", "4x4", "moto" })
+                    {
+                        <option value="@tipo" selected="@(tipo == Model.TipoPrimario)">@TiposAutomovil.Etiqueta(tipo)</option>
+                    }
+                </select>
+            </div>
+            <div class="col-12 col-md-6">
+                <label for="tipoSecundario" class="form-label">Segundo tipo para detallar</label>
+                <select id="tipoSecundario" name="tipoSecundario" class="form-select">
+                    @foreach (var tipo in new[] { "sedán", "4x4", "moto" })
+                    {
+                        <option value="@tipo" selected="@(tipo == Model.TipoSecundario)">@TiposAutomovil.Etiqueta(tipo)</option>
+                    }
+                </select>
+            </div>
+        </div>
+    </div>
+</form>
+
+@if (!string.IsNullOrWhiteSpace(Model.Error))
+{
+    <div class="alert alert-warning" role="alert">No se pudieron consultar las estadísticas: @Model.Error</div>
+}
+else if (Model.Estadisticas is not null)
+{
+    <section id="graficas" class="chart-grid" aria-label="Estadísticas por hora"
+             data-fecha="@Model.Fecha.ToString("yyyy-MM-dd")"
+             data-es-hoy="@Model.EsHoy.ToString().ToLowerInvariant()"
+             data-id-parqueo="@Model.IdParqueo"
+             data-movimiento="@Model.Movimiento"
+             data-tipo-primario="@Model.TipoPrimario"
+             data-tipo-secundario="@Model.TipoSecundario"
+             data-datos-url="@Url.Action("Datos", "Graficas")"
+             data-inicial="@serializadas">
+        <article class="chart-card chart-card-total">
+            <div class="chart-card-heading">
+                <div><p class="chart-kicker">@Model.Movimiento del día</p><h2>Total de vehículos</h2></div>
+                <span class="chart-total" data-total>0</span>
+            </div>
+            <svg class="hour-chart" data-serie="total" role="img" aria-label="Total de vehículos por hora"></svg>
+        </article>
+        <article class="chart-card">
+            <div class="chart-card-heading"><div><p class="chart-kicker">Detalle seleccionado</p><h2>@TiposAutomovil.Etiqueta(Model.TipoPrimario)</h2></div><span class="chart-total" data-total-tipo="primario">0</span></div>
+            <svg class="hour-chart" data-serie="tipoPrimario" role="img" aria-label="Vehículos tipo @Model.TipoPrimario por hora"></svg>
+        </article>
+        <article class="chart-card">
+            <div class="chart-card-heading"><div><p class="chart-kicker">Detalle seleccionado</p><h2>@TiposAutomovil.Etiqueta(Model.TipoSecundario)</h2></div><span class="chart-total" data-total-tipo="secundario">0</span></div>
+            <svg class="hour-chart" data-serie="tipoSecundario" role="img" aria-label="Vehículos tipo @Model.TipoSecundario por hora"></svg>
+        </article>
+        <article class="chart-card">
+            <div class="chart-card-heading"><div><p class="chart-kicker">Resto del total</p><h2>Otros tipos</h2></div><span class="chart-total" data-total-tipo="otros">0</span></div>
+            <svg class="hour-chart" data-serie="otros" role="img" aria-label="Otros vehículos por hora"></svg>
+        </article>
+    </section>
+    <p id="estado-graficas" class="small text-muted mt-3" role="status" aria-live="polite">
+        @if (Model.EsHoy)
+        {
+            <text>El panel se actualizará al registrar o modificar un ingreso mediante el API.</text>
+        }
+        else
+        {
+            <text>La actualización automática se activa cuando consulta la fecha de hoy.</text>
+        }
+    </p>
+}
+else
+{
+    <div class="empty-chart-state"><h2 class="h5">No hay parqueos para consultar</h2><p class="mb-0">Revise que el API tenga registros de parqueos en el origen seleccionado.</p></div>
+}
+
+@section Scripts {
+    <script src="~/lib/signalr/signalr.min.js" asp-append-version="true"></script>
+    <script src="~/js/graficas.js" asp-append-version="true"></script>
+}

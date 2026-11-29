@@ -85,3 +85,20 @@ public sealed record MaestroDetalleViewModel(
     string UrlAutomoviles,
     string UrlIngresos,
     string UrlDetallesAutomovil);
+
+/// <summary>Formulario acotado al cierre de un ingreso; conserva el resto de los campos del API.</summary>
+public sealed class RegistrarSalidaViewModel
+{
+    public int Consecutivo { get; set; }
+
+    [Required(ErrorMessage = "Indique la fecha y hora de salida.")]
+    [DataType(DataType.DateTime)]
+    [Display(Name = "Fecha y hora de salida")]
+    public DateTime? FechaHoraSalida { get; set; }
+
+    public IngresoApi? Ingreso { get; set; }
+
+    public string? Volver { get; set; }
+}
+
+public sealed record CobrosViewModel(IReadOnlyList<IngresoApi> Ingresos);
