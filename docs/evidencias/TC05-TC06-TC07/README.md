@@ -11,7 +11,7 @@ Ejecución local del 29 de noviembre de 2026, sobre los ensamblados .NET 10 de l
 | `Parqueo.Mvc.Tests` | 68 | 58 | 0 | 126 |
 | **Total** | **323** | **262** | **0** | **585** |
 
-Los archivos `.trx` son los resultados de VSTest. Los `.txt` conservan la salida de consola, incluidas las razones de omisión. Los casos omitidos ejercitan PostgreSQL y requieren una cadena de conexión válida; no se cuentan como pruebas aprobadas ni como evidencia de escritura en la base del curso.
+Los archivos `.trx` son los resultados estructurados de VSTest e incluyen el motivo de las omisiones. Los `.txt` conservan la salida de consola y el resumen de cada suite. Los casos omitidos ejercitan PostgreSQL y requieren una cadena de conexión válida; no se cuentan como pruebas aprobadas ni como evidencia de escritura en la base del curso.
 
 ## Llamada comprobada al API para gráficas
 
