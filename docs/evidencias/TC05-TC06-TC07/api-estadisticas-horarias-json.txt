@@ -1,0 +1,9 @@
+Prueba automatizada: Parqueo.Api.Tests.IngresosApiPruebasBase.Get_EstadisticasHorarias_Devuelve24HorasYLosCuatroGrupos
+Host: WebApplicationFactory, origen de datos JSON
+
+GET /api/ingresos/estadisticas-horarias?idParqueo=1&fecha=2026-10-01&movimiento=Entrada&tipoPrimario=sed%C3%A1n&tipoSecundario=4x4
+HTTP 200 OK
+X-Origen-Datos: Json
+
+Aserciones verificadas: 24 filas en "horas"; para las 07:00:
+{"hora":7,"total":1,"tipoPrimario":1,"tipoSecundario":0,"otros":0}

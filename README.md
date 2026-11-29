@@ -9,13 +9,27 @@
 | Trabajo en Clase N.º 2 | Diseño de tablas en el motor default y clases de modelo repositorio en C# | `feature/trabajo-en-clase-02` (fusionada en `main`) |
 | Trabajo en Clase N.º 3 | Diseño de API's en C# | `feature/trabajo-en-clase-03` |
 | Trabajo en Clase N.º 4 | Diseño de controladores MVC utilizando JavaScript en C# | `feature/trabajo-en-clase-04` (creada desde `feature/trabajo-en-clase-03`) |
+| Trabajo en Clase N.º 5 | Gráficas horarias en tiempo real con SignalR | `feature/trabajos-en-clase-05-06-07` |
+| Trabajo en Clase N.º 6 | Autenticación y autorización por perfiles | `feature/trabajos-en-clase-05-06-07` |
+| Trabajo en Clase N.º 7 | Preparación para publicación en la nube | `feature/trabajos-en-clase-05-06-07` |
 
-Sistema de parqueo de automóviles con tres tablas de prefijo `PRQ`, scaffold de Entity
-Framework Core, campos calculados de la estadía, repositorios que trabajan igual con
-PostgreSQL (contexto de EF) y con archivos JSON locales, un API REST que expone
-consultas, inserción, actualización y borrado de las tres tablas, y una aplicación
-ASP.NET Core MVC que consume ese API por HTTP (mantenimientos y una consulta
-maestro/detalle con JavaScript).
+## Entregas de los Trabajos 05, 06 y 07
+
+- [Informe del Trabajo 05](docs/entregas/2026-3-Programacion-Avanzada-Trabajo-En-Clase-05-Jonathan-Van-Brunt.docx)
+- [Informe del Trabajo 06](docs/entregas/2026-3-Programacion-Avanzada-Trabajo-En-Clase-06-Jonathan-Van-Brunt.docx)
+- [Informe del Trabajo 07](docs/entregas/2026-3-Programacion-Avanzada-Trabajo-En-Clase-07-Jonathan-Van-Brunt.docx)
+- [Resultados y evidencia de verificación](docs/evidencias/TC05-TC06-TC07/README.md)
+- [Registro de interacción con el agente](docs/conversacion-agente-tc5-tc7.md)
+
+El código, los informes y las pruebas se publicaron en la rama indicada. Las pruebas que
+requieren PostgreSQL quedaron omitidas por falta de una conexión válida; el Trabajo 06
+necesita registrar el cliente OAuth real y aplicar su migración, y el Trabajo 07 contiene
+los archivos de contenedor pero todavía no se publicó en un proveedor de nube.
+
+Sistema de parqueo de automóviles con tablas de prefijo `PRQ`, scaffold de Entity
+Framework Core, campos calculados de la estadía, repositorios para PostgreSQL y archivos
+JSON, API REST, pantallas MVC con JavaScript, gráficas horarias con SignalR e identidad
+con perfiles de acceso.
 
 ## Estructura
 
@@ -31,22 +45,23 @@ Parqueo-Programacion-Avanzada/
 │   └── ingresos-automoviles.json
 ├── Parqueo.Model/                    # proyecto de modelo (sin secretos)
 │   ├── Contexto/ParqueoContext.cs    # generado por scaffold
+│   ├── Contexto/ParqueoIdentityContext.cs # usuarios y roles en user_13
 │   ├── Entidades/Prq*.cs             # generado por scaffold
 │   └── Personalizados/               # campos calculados (clase parcial, no la toca el scaffold)
 ├── Parqueo.BusinessLogic/            # repositorios
 │   ├── Interfaces/                   # IRepositorio<T>, IAutomovilRepositorio, IParqueoRepositorio, IIngresoAutomovilRepositorio
-│   ├── Consultas/                    # filtros, búsqueda aproximada, paginación, resumen de ingresos
+│   ├── Consultas/                    # filtros, paginación, resumen y estadísticas horarias
 │   ├── Validacion/                   # reglas comunes a EF y JSON, ReglaNegocioException
 │   ├── Repositorios/BaseDatos/       # implementación con el contexto de EF Core
 │   ├── Repositorios/Json/            # implementación con archivos JSON
 │   └── ConfiguracionServicios.cs     # inyección de dependencias: elige JSON o BaseDatos
-├── Parqueo.Api/                      # API REST (Trabajo 03)
+├── Parqueo.Api/                      # API REST, estadísticas y hub de movimientos
 │   ├── Controladores/                # CrudControllerBase, Automoviles, Parqueos, Ingresos
 │   ├── Dtos/                         # solicitudes, respuestas y conversión desde las entidades
 │   ├── Infraestructura/              # manejo de errores (ProblemDetails)
 │   └── Program.cs                    # origen de datos, secreto, controladores
-├── Parqueo.Mvc/                      # aplicación MVC (Trabajo 04); no referencia repositorios ni EF
-│   ├── Controladores/                # Inicio, Automoviles, Ingresos, MaestroDetalle
+├── Parqueo.Mvc/                      # MVC, gráficas, SignalR y autenticación
+│   ├── Controladores/                # parqueo, gráficas, cuenta y administración
 │   ├── Servicios/ClienteApiParqueo.cs# cliente HTTP tipado (IHttpClientFactory) y contratos del API
 │   ├── Infraestructura/              # formatos es-CR, tipos permitidos, filtro "API no disponible"
 │   ├── Modelos/                      # modelos de vista con validaciones
@@ -58,7 +73,8 @@ Parqueo-Programacion-Avanzada/
 ├── Parqueo.Tests/                    # pruebas de modelo y repositorios (JSON y PostgreSQL)
 ├── Parqueo.Api.Tests/                # pruebas HTTP del API (JSON y PostgreSQL)
 ├── Postman/                          # colección y entorno de Postman
-├── docs/                             # conversación con el agente y evidencias de ejecución
+├── deploy/                           # Dockerfiles, Compose y guía de publicación cloud
+├── docs/                             # informes, conversación con el agente y evidencias
 ├── dotnet-tools.json                 # herramienta local dotnet-ef 10.0.13
 └── Parqueo.slnx
 ```
