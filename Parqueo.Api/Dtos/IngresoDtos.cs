@@ -23,6 +23,13 @@ public sealed class IngresoSolicitud
     public DateTime? FechaHoraSalida { get; init; }
 }
 
+/// <summary>Cuerpo limitado que el cajero puede enviar para registrar la salida de un ingreso abierto.</summary>
+public sealed class IngresoSalidaSolicitud
+{
+    [Required(ErrorMessage = "La fecha y hora de salida es obligatoria.")]
+    public DateTime? FechaHoraSalida { get; init; }
+}
+
 /// <summary>
 /// Ingreso devuelto por el API con sus propiedades de navegación (automóvil y parqueo) y
 /// los tres campos personalizados. Si no hay salida, los tres campos son null.

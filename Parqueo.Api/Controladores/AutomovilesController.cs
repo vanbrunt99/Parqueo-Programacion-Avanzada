@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Authorization;
 using Parqueo.Api.Dtos;
 using Parqueo.BusinessLogic.Consultas;
 using Parqueo.BusinessLogic.Interfaces;
@@ -12,6 +13,7 @@ namespace Parqueo.Api.Controladores;
 /// POST /api/automoviles, PUT /api/automoviles/{id}, DELETE /api/automoviles/{id}.
 /// </summary>
 [Route("api/automoviles")]
+[Authorize(Roles = Parqueo.Model.Entidades.RolesParqueo.Administrador)]
 public sealed class AutomovilesController : CrudControllerBase<PrqAutomovil, AutomovilSolicitud, AutomovilRespuesta>
 {
     private readonly IAutomovilRepositorio _automoviles;
@@ -38,6 +40,7 @@ public sealed class AutomovilesController : CrudControllerBase<PrqAutomovil, Aut
     /// X-Total-Registros indica cuántos cumplen el filtro en total.
     /// </summary>
     /// <example>GET /api/automoviles?tipo=sedan&amp;anioDesde=2015&amp;anioHasta=2019</example>
+    [AllowAnonymous]
     [HttpGet]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]

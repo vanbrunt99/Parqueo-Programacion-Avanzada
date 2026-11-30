@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Parqueo.Api.Hubs;
 using Parqueo.Api.Dtos;
@@ -16,6 +17,7 @@ namespace Parqueo.Api.Controladores;
 /// (duración en minutos, en horas y monto total), que son null si no hay salida.
 /// </summary>
 [Route("api/ingresos")]
+[Authorize(Roles = RolesParqueo.Cajero + "," + RolesParqueo.Administrador)]
 [ServiceFilter(typeof(NotificarCambiosIngresosAttribute))]
 public sealed class IngresosController : CrudControllerBase<PrqIngresoAutomovil, IngresoSolicitud, IngresoRespuesta>
 {
@@ -28,6 +30,7 @@ public sealed class IngresosController : CrudControllerBase<PrqIngresoAutomovil,
     }
 
     /// <summary>Conteos horarios para gráficas en tiempo real (trabajo en clase 05).</summary>
+    [AllowAnonymous]
     [HttpGet("estadisticas-horarias")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
@@ -62,6 +65,7 @@ public sealed class IngresosController : CrudControllerBase<PrqIngresoAutomovil,
     protected override IngresoRespuesta ARespuesta(PrqIngresoAutomovil entidad) => entidad.ARespuesta();
 
     /// <summary>Todos los ingresos (ordenados por consecutivo) con automóvil y parqueo, paginados.</summary>
+    [AllowAnonymous]
     [HttpGet]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
@@ -80,6 +84,7 @@ public sealed class IngresosController : CrudControllerBase<PrqIngresoAutomovil,
     /// hora de entrada, hora de salida y monto a cancelar.
     /// </summary>
     /// <example>GET /api/ingresos/por-tipo?tipo=4x4&amp;desde=2026-10-01T00:00:00&amp;hasta=2026-10-31T23:59:59</example>
+    [AllowAnonymous]
     [HttpGet("por-tipo")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
@@ -101,6 +106,7 @@ public sealed class IngresosController : CrudControllerBase<PrqIngresoAutomovil,
     /// y monto a cancelar.
     /// </summary>
     /// <example>GET /api/ingresos/por-provincia?provincia=heredia&amp;desde=2026-10-01T00:00:00&amp;hasta=2026-10-31T23:59:59</example>
+    [AllowAnonymous]
     [HttpGet("por-provincia")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
@@ -117,6 +123,7 @@ public sealed class IngresosController : CrudControllerBase<PrqIngresoAutomovil,
     }
 
     /// <summary>Función ObtenerPrecioPorHoraPorParqueo del Trabajo 02 expuesta por HTTP.</summary>
+    [AllowAnonymous]
     [HttpGet("precio-por-hora/{idParqueo:int}")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
@@ -127,5 +134,62 @@ public sealed class IngresosController : CrudControllerBase<PrqIngresoAutomovil,
             ? Ok(new PrecioPorHoraRespuesta(idParqueo, valor))
             : Problem(statusCode: StatusCodes.Status404NotFound, title: "Registro no encontrado",
                 detail: $"No existe el parqueo con id {idParqueo}.");
+    }
+
+    /// <summary>
+    /// El cajero puede registrar únicamente la salida de un ingreso aún abierto. La
+    /// operación conserva automóvil, parqueo y entrada; los demás cambios requieren Admin.
+    /// </summary>
+    [Authorize(Roles = RolesParqueo.Cajero + "," + RolesParqueo.Administrador)]
+    [HttpPut("{id:int}/salida")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    public async Task<ActionResult<IngresoRespuesta>> RegistrarSalida(
+        int id,
+        [FromBody] IngresoSalidaSolicitud solicitud,
+        CancellationToken cancelacion)
+    {
+        var actual = await _ingresos.ObtenerPorIdAsync(id, cancelacion);
+        if (actual is null)
+        {
+            return NoEncontrado(id);
+        }
+
+        if (actual.FechaHoraSalida is not null)
+        {
+            return Problem(statusCode: StatusCodes.Status409Conflict, title: "Salida ya registrada",
+                detail: $"El ingreso {id} ya tiene registrada la salida.");
+        }
+
+        DateTime salida = solicitud.FechaHoraSalida!.Value;
+        if (salida.Kind != DateTimeKind.Unspecified)
+        {
+            return Problem(statusCode: StatusCodes.Status400BadRequest, title: "Fecha de salida inválida",
+                detail: "La fecha de salida debe indicarse en hora local de Costa Rica, sin zona horaria.");
+        }
+
+        if (salida <= actual.FechaHoraEntrada)
+        {
+            return Problem(statusCode: StatusCodes.Status400BadRequest, title: "Fecha de salida inválida",
+                detail: "La salida debe ser posterior a la entrada.");
+        }
+
+        var actualizado = new PrqIngresoAutomovil
+        {
+            Consecutivo = actual.Consecutivo,
+            IdParqueo = actual.IdParqueo,
+            IdAutomovil = actual.IdAutomovil,
+            FechaHoraEntrada = actual.FechaHoraEntrada,
+            FechaHoraSalida = salida,
+        };
+        if (!await _ingresos.ActualizarAsync(actualizado, cancelacion))
+        {
+            return NoEncontrado(id);
+        }
+
+        var recargado = await _ingresos.ObtenerPorIdAsync(id, cancelacion);
+        return recargado is null ? NoEncontrado(id) : Ok(recargado.ARespuesta());
     }
 }

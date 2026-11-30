@@ -7,9 +7,9 @@ Ejecución local del 29 de noviembre de 2026, sobre los ensamblados .NET 10 de l
 | Suite | Aprobadas | Omitidas | Fallidas | Total |
 |---|---:|---:|---:|---:|
 | `Parqueo.Tests` | 154 | 107 | 0 | 261 |
-| `Parqueo.Api.Tests` | 101 | 97 | 0 | 198 |
-| `Parqueo.Mvc.Tests` | 68 | 58 | 0 | 126 |
-| **Total** | **323** | **262** | **0** | **585** |
+| `Parqueo.Api.Tests` | 104 | 97 | 0 | 201 |
+| `Parqueo.Mvc.Tests` | 69 | 58 | 0 | 127 |
+| **Total** | **327** | **262** | **0** | **589** |
 
 Los archivos `.trx` son los resultados estructurados de VSTest e incluyen el motivo de las omisiones. Los `.txt` conservan la salida de consola y el resumen de cada suite. Los casos omitidos ejercitan PostgreSQL y requieren una cadena de conexión válida; no se cuentan como pruebas aprobadas ni como evidencia de escritura en la base del curso.
 
@@ -31,7 +31,7 @@ La prueba de salida verifica que se utilice la hora de salida y que los ingresos
 
 ## Verificación de roles
 
-`AutorizacionMvcPruebas` comprueba el comportamiento de visitante, lector, cajero y administrador mediante una identidad de prueba. El cajero puede registrar entrada y salida y consultar cobros; las acciones de mantenimiento se restringen al administrador. Esta prueba valida las reglas MVC, no el inicio de sesión con una cuenta real de Google.
+`AutorizacionMvcPruebas` comprueba los permisos de visitante, lector, cajero y administrador en MVC. `AutorizacionApiPruebas` verifica que las lecturas sean anónimas, las escrituras sin sesión respondan 401, los perfiles sin permiso reciban 403 y el cajero solo registre entradas o salidas mediante la operación limitada `/api/ingresos/{id}/salida`. También comprueba que una cookie `Identity.Application` protegida con el anillo de Data Protection del API autorice una escritura de administrador. `ClienteApiParqueo_ReenviaCookieDeSesionAlHostDelApi` verifica el reenvío de la cookie desde MVC. Estas pruebas no usan una cuenta real de Google.
 
 ## Fuente de datos y migración
 
@@ -39,4 +39,4 @@ La aplicación permite configurar cada repositorio en `Parqueo.Api/appsettings.j
 
 ## Despliegue
 
-`deploy/` contiene Dockerfiles, `compose.yaml`, un ejemplo de variables de entorno y las instrucciones para Azure Container Apps. No se validó con `docker compose config` ni se construyeron imágenes porque Docker no está instalado. Tampoco se publicaron imágenes ni se creó una Container App. El despliegue se mantiene como tarea pendiente.
+`deploy/README.md` documenta el flujo de la transcripción: App Services separados para MVC y API, ZIP Release, PostgreSQL, Key Vault, callback Google y Azure Files compartido para Data Protection. No se crearon recursos ni una URL pública. La publicación cloud queda pendiente; las pruebas registradas son locales y los casos PostgreSQL se omiten si `PARQUEO_PRUEBAS_BD` no está configurada.

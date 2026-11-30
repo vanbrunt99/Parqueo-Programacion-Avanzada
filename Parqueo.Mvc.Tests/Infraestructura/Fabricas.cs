@@ -5,6 +5,7 @@ using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.Options;
@@ -41,6 +42,14 @@ public sealed class ApiEnMemoria : WebApplicationFactory<Parqueo.Api.Controlador
         {
             builder.UseSetting(clave, valor);
         }
+
+        builder.ConfigureTestServices(servicios =>
+            servicios.AddAuthentication(opciones =>
+            {
+                opciones.DefaultAuthenticateScheme = AutenticacionPruebas.Esquema;
+                opciones.DefaultChallengeScheme = AutenticacionPruebas.Esquema;
+                opciones.DefaultForbidScheme = AutenticacionPruebas.Esquema;
+            }).AddScheme<AuthenticationSchemeOptions, AutenticacionPruebas>(AutenticacionPruebas.Esquema, _ => { }));
     }
 }
 
@@ -87,7 +96,10 @@ public sealed class MvcEnMemoria : WebApplicationFactory<Parqueo.Mvc.Controlador
 
             if (manejador is not null)
             {
-                servicios.AddHttpClient<ClienteApiParqueo>().ConfigurePrimaryHttpMessageHandler(() => manejador);
+                servicios.AddTransient<PerfilPruebaApiHandler>();
+                servicios.AddHttpClient<ClienteApiParqueo>()
+                    .AddHttpMessageHandler<PerfilPruebaApiHandler>()
+                    .ConfigurePrimaryHttpMessageHandler(() => manejador);
             }
         });
     }
@@ -98,6 +110,21 @@ public sealed class MvcEnMemoria : WebApplicationFactory<Parqueo.Mvc.Controlador
         var cliente = CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false, HandleCookies = true });
         cliente.DefaultRequestHeaders.Add("X-Prueba-Perfil", perfil);
         return cliente;
+    }
+}
+
+/// <summary>Transporta a la API en memoria el perfil simulado del navegador de pruebas.</summary>
+public sealed class PerfilPruebaApiHandler(IHttpContextAccessor contexto) : DelegatingHandler
+{
+    protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage solicitud, CancellationToken cancelacion)
+    {
+        string? perfil = contexto.HttpContext?.Request.Headers["X-Prueba-Perfil"].FirstOrDefault();
+        if (!string.IsNullOrWhiteSpace(perfil))
+        {
+            solicitud.Headers.TryAddWithoutValidation("X-Prueba-Perfil", perfil);
+        }
+
+        return base.SendAsync(solicitud, cancelacion);
     }
 }
 
@@ -295,7 +322,7 @@ public abstract class MvcPruebasBase : IDisposable
             if (_clienteApi is null)
             {
                 var http = Api.CreateClient();
-                _clienteApi = new ClienteApiParqueo(http);
+                _clienteApi = new ClienteApiParqueo(http, new Microsoft.AspNetCore.Http.HttpContextAccessor());
             }
 
             return _clienteApi;

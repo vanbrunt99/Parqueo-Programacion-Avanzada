@@ -1,5 +1,7 @@
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Authorization;
 using Parqueo.BusinessLogic.Interfaces;
+using Parqueo.Model.Entidades;
 
 namespace Parqueo.Api.Controladores;
 
@@ -36,6 +38,7 @@ public abstract class CrudControllerBase<TEntidad, TSolicitud, TRespuesta> : Con
     protected abstract TRespuesta ARespuesta(TEntidad entidad);
 
     /// <summary>Consulta por llave primaria, con las propiedades de navegación cargadas.</summary>
+    [AllowAnonymous]
     [HttpGet("{id:int}")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
@@ -46,6 +49,7 @@ public abstract class CrudControllerBase<TEntidad, TSolicitud, TRespuesta> : Con
     }
 
     /// <summary>Crea el registro; la llave la asigna el origen de datos.</summary>
+    [Authorize]
     [HttpPost]
     [ProducesResponseType(StatusCodes.Status201Created)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
@@ -57,6 +61,7 @@ public abstract class CrudControllerBase<TEntidad, TSolicitud, TRespuesta> : Con
     }
 
     /// <summary>Reemplaza los datos del registro indicado y devuelve cómo quedó.</summary>
+    [Authorize(Roles = RolesParqueo.Administrador)]
     [HttpPut("{id:int}")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
@@ -74,6 +79,7 @@ public abstract class CrudControllerBase<TEntidad, TSolicitud, TRespuesta> : Con
     }
 
     /// <summary>Borra el registro; 409 si tiene ingresos que lo referencian.</summary>
+    [Authorize(Roles = RolesParqueo.Administrador)]
     [HttpDelete("{id:int}")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]

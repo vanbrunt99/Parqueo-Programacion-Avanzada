@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
+using Microsoft.AspNetCore.Http;
 
 namespace Parqueo.Mvc.Servicios;
 
@@ -27,10 +28,12 @@ public sealed class ClienteApiParqueo
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
     private readonly HttpClient _http;
+    private readonly IHttpContextAccessor _httpContextAccessor;
 
-    public ClienteApiParqueo(HttpClient http)
+    public ClienteApiParqueo(HttpClient http, IHttpContextAccessor httpContextAccessor)
     {
         _http = http;
+        _httpContextAccessor = httpContextAccessor;
     }
 
     /// <summary>URL base del API configurada (se muestra en las vistas).</summary>
@@ -107,6 +110,10 @@ public sealed class ClienteApiParqueo
     public Task<RespuestaApi<IngresoApi>> ActualizarIngresoAsync(int consecutivo, IngresoSolicitudApi solicitud, CancellationToken cancelacion) =>
         EnviarAsync<IngresoApi>(ConCuerpo(HttpMethod.Put, $"api/ingresos/{consecutivo}", solicitud), cancelacion);
 
+    /// <summary>PUT /api/ingresos/{id}/salida: operación limitada para el rol Cajero.</summary>
+    public Task<RespuestaApi<IngresoApi>> RegistrarSalidaAsync(int consecutivo, DateTime fechaHoraSalida, CancellationToken cancelacion) =>
+        EnviarAsync<IngresoApi>(ConCuerpo(HttpMethod.Put, $"api/ingresos/{consecutivo}/salida", new SolicitudSalidaApi(fechaHoraSalida)), cancelacion);
+
     public Task<RespuestaApi<bool>> BorrarIngresoAsync(int consecutivo, CancellationToken cancelacion) =>
         BorrarAsync($"api/ingresos/{consecutivo}", cancelacion);
 
@@ -130,7 +137,8 @@ public sealed class ClienteApiParqueo
 
     private async Task<RespuestaApi<PaginaApi<T>>> ObtenerPaginaAsync<T>(string ruta, int pagina, int tamanoPagina, CancellationToken cancelacion)
     {
-        using var respuesta = await _http.GetAsync(ruta, cancelacion);
+        using var solicitud = new HttpRequestMessage(HttpMethod.Get, ruta);
+        using var respuesta = await EnviarHttpAsync(solicitud, cancelacion);
         string? origen = Origen(respuesta);
         if (!respuesta.IsSuccessStatusCode)
         {
@@ -172,7 +180,7 @@ public sealed class ClienteApiParqueo
     private async Task<RespuestaApi<T>> EnviarAsync<T>(HttpRequestMessage solicitud, CancellationToken cancelacion)
     {
         using (solicitud)
-        using (var respuesta = await _http.SendAsync(solicitud, cancelacion))
+        using (var respuesta = await EnviarHttpAsync(solicitud, cancelacion))
         {
             string? origen = Origen(respuesta);
             if (!respuesta.IsSuccessStatusCode)
@@ -186,9 +194,25 @@ public sealed class ClienteApiParqueo
         }
     }
 
+    private async Task<HttpResponseMessage> EnviarHttpAsync(HttpRequestMessage solicitud, CancellationToken cancelacion)
+    {
+        // El cookie es host-only del MVC; como la llamada sale del servidor, se reenvía
+        // explícitamente al API alojado en otro App Service.
+        string? cookies = _httpContextAccessor.HttpContext?.Request.Headers.Cookie.FirstOrDefault();
+        if (!string.IsNullOrWhiteSpace(cookies))
+        {
+            solicitud.Headers.TryAddWithoutValidation("Cookie", cookies);
+        }
+
+        return await _http.SendAsync(solicitud, cancelacion);
+    }
+
+    private sealed record SolicitudSalidaApi(DateTime FechaHoraSalida);
+
     private async Task<RespuestaApi<bool>> BorrarAsync(string ruta, CancellationToken cancelacion)
     {
-        using var respuesta = await _http.DeleteAsync(ruta, cancelacion);
+        using var solicitud = new HttpRequestMessage(HttpMethod.Delete, ruta);
+        using var respuesta = await EnviarHttpAsync(solicitud, cancelacion);
         string? origen = Origen(respuesta);
         return respuesta.IsSuccessStatusCode
             ? RespuestaApi<bool>.Correcta(respuesta.StatusCode, true, origen)

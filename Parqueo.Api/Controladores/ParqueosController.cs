@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Authorization;
 using Parqueo.Api.Dtos;
 using Parqueo.BusinessLogic.Consultas;
 using Parqueo.BusinessLogic.Interfaces;
@@ -12,6 +13,7 @@ namespace Parqueo.Api.Controladores;
 /// POST /api/parqueos, PUT /api/parqueos/{id}, DELETE /api/parqueos/{id}.
 /// </summary>
 [Route("api/parqueos")]
+[Authorize(Roles = Parqueo.Model.Entidades.RolesParqueo.Administrador)]
 public sealed class ParqueosController : CrudControllerBase<PrqParqueo, ParqueoSolicitud, ParqueoRespuesta>
 {
     private readonly IParqueoRepositorio _parqueos;
@@ -36,6 +38,7 @@ public sealed class ParqueosController : CrudControllerBase<PrqParqueo, ParqueoS
     /// rango de precios incluye ambos extremos. Sin filtros devuelve todos, paginados.
     /// </summary>
     /// <example>GET /api/parqueos?provincia=san jose&amp;precioMinimo=700&amp;precioMaximo=1250</example>
+    [AllowAnonymous]
     [HttpGet]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]

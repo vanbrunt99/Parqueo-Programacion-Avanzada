@@ -1,7 +1,14 @@
 using System.Net.Http.Json;
+using System.Security.Claims;
+using System.Text.Encodings.Web;
+using Microsoft.AspNetCore.Authentication;
 using System.Text.Json;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.TestHost;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 
 namespace Parqueo.Api.Tests.Infraestructura;
 
@@ -13,6 +20,7 @@ namespace Parqueo.Api.Tests.Infraestructura;
 public sealed class FabricaApi : WebApplicationFactory<Program>
 {
     private readonly Dictionary<string, string?> _configuracion;
+    private readonly bool _autenticacionSimulada;
 
     static FabricaApi()
     {
@@ -22,9 +30,10 @@ public sealed class FabricaApi : WebApplicationFactory<Program>
         Environment.SetEnvironmentVariable("DOTNET_hostBuilder__reloadConfigOnChange", "false");
     }
 
-    private FabricaApi(Dictionary<string, string?> configuracion)
+    private FabricaApi(Dictionary<string, string?> configuracion, bool autenticacionSimulada = true)
     {
         _configuracion = configuracion;
+        _autenticacionSimulada = autenticacionSimulada;
     }
 
     /// <summary>API sobre una copia temporal de los JSON (Datos/ no se modifica).</summary>
@@ -36,6 +45,17 @@ public sealed class FabricaApi : WebApplicationFactory<Program>
         ["OrigenDatosPorRepositorio:Ingresos"] = "Json",
         ["RutaDatosJson"] = carpetaJson,
     });
+
+    /// <summary>API con el cookie real de Identity y un anillo de claves temporal para la prueba.</summary>
+    public static FabricaApi ConJsonConCookieCompartido(string carpetaJson, string carpetaClaves) => new(new()
+    {
+        ["OrigenDatos"] = "Json",
+        ["OrigenDatosPorRepositorio:Automoviles"] = "Json",
+        ["OrigenDatosPorRepositorio:Parqueos"] = "Json",
+        ["OrigenDatosPorRepositorio:Ingresos"] = "Json",
+        ["RutaDatosJson"] = carpetaJson,
+        ["DataProtection:KeysPath"] = carpetaClaves,
+    }, autenticacionSimulada: false);
 
     /// <summary>API sobre PostgreSQL con la cadena de la variable PARQUEO_PRUEBAS_BD.</summary>
     public static FabricaApi ConBaseDatos(string cadenaConexion) => new(new()
@@ -66,6 +86,46 @@ public sealed class FabricaApi : WebApplicationFactory<Program>
         {
             builder.UseSetting(clave, valor);
         }
+
+        if (_autenticacionSimulada)
+        {
+            builder.ConfigureTestServices(servicios =>
+                servicios.AddAuthentication(opciones =>
+            {
+                opciones.DefaultAuthenticateScheme = AutenticacionApiPruebas.Esquema;
+                opciones.DefaultChallengeScheme = AutenticacionApiPruebas.Esquema;
+                opciones.DefaultForbidScheme = AutenticacionApiPruebas.Esquema;
+                }).AddScheme<AuthenticationSchemeOptions, AutenticacionApiPruebas>(AutenticacionApiPruebas.Esquema, _ => { }));
+        }
+    }
+}
+
+/// <summary>Identidades aisladas para probar políticas de API sin credenciales reales.</summary>
+public sealed class AutenticacionApiPruebas(
+    IOptionsMonitor<AuthenticationSchemeOptions> options,
+    ILoggerFactory logger,
+    UrlEncoder encoder)
+    : AuthenticationHandler<AuthenticationSchemeOptions>(options, logger, encoder)
+{
+    public const string Esquema = "Parqueo.Api.Pruebas";
+
+    protected override Task<AuthenticateResult> HandleAuthenticateAsync()
+    {
+        string perfil = Request.Headers["X-Prueba-Perfil"].FirstOrDefault() ?? "Administrador";
+        if (string.Equals(perfil, "Anonimo", StringComparison.OrdinalIgnoreCase))
+        {
+            return Task.FromResult(AuthenticateResult.NoResult());
+        }
+
+        var identidad = new ClaimsIdentity(
+            [
+                new Claim(ClaimTypes.NameIdentifier, "usuario-prueba"),
+                new Claim(ClaimTypes.Name, "prueba@local.test"),
+                new Claim(ClaimTypes.Role, perfil),
+            ],
+            Esquema);
+        return Task.FromResult(AuthenticateResult.Success(
+            new AuthenticationTicket(new ClaimsPrincipal(identidad), Esquema)));
     }
 }
 

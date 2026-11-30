@@ -79,6 +79,7 @@ if (!string.IsNullOrWhiteSpace(carpetaClaves))
     proteccionDatos.PersistKeysToFileSystem(new DirectoryInfo(carpetaClaves));
 }
 builder.Services.AddAuthorization();
+builder.Services.AddHttpContextAccessor();
 
 // URL base del API del Trabajo 03. Es la ÚNICA configuración de datos del MVC: el MVC no se
 // conecta a PostgreSQL ni lee los archivos JSON. Qué origen usan los repositorios lo decide

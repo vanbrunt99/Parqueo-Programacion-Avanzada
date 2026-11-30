@@ -1,5 +1,6 @@
 using System.Net;
 using System.Text;
+using Microsoft.AspNetCore.Http;
 using Parqueo.Mvc.Servicios;
 
 namespace Parqueo.Mvc.Tests;
@@ -26,7 +27,7 @@ public sealed class ClienteApiPaginacionPruebas
             respuesta.Headers.Add("X-Origen-Datos", "Json");
             return respuesta;
         });
-        var cliente = new ClienteApiParqueo(new HttpClient(manejador) { BaseAddress = new Uri("http://api.prueba/") });
+        var cliente = new ClienteApiParqueo(new HttpClient(manejador) { BaseAddress = new Uri("http://api.prueba/") }, new HttpContextAccessor());
 
         var resultado = await cliente.ListarTodosLosAutomovilesAsync("moto", default);
 
@@ -44,7 +45,7 @@ public sealed class ClienteApiPaginacionPruebas
         {
             Content = new StringContent("[]", Encoding.UTF8, "application/json"),
         });
-        var cliente = new ClienteApiParqueo(new HttpClient(manejador) { BaseAddress = new Uri("http://api.prueba/") });
+        var cliente = new ClienteApiParqueo(new HttpClient(manejador) { BaseAddress = new Uri("http://api.prueba/") }, new HttpContextAccessor());
 
         var resultado = await cliente.ListarAutomovilesAsync(2015, null, "sedán", 2, 10, default);
 
@@ -59,13 +60,38 @@ public sealed class ClienteApiPaginacionPruebas
         {
             Content = new StringContent("<html>proxy</html>", Encoding.UTF8, "text/html"),
         });
-        var cliente = new ClienteApiParqueo(new HttpClient(manejador) { BaseAddress = new Uri("http://api.prueba/") });
+        var cliente = new ClienteApiParqueo(new HttpClient(manejador) { BaseAddress = new Uri("http://api.prueba/") }, new HttpContextAccessor());
 
         var resultado = await cliente.ObtenerAutomovilAsync(1, default);
 
         Assert.False(resultado.Exito);
         Assert.Equal(HttpStatusCode.BadGateway, resultado.Estado);
         Assert.Contains("502", resultado.MensajeError);
+    }
+
+    [Fact]
+    public async Task ClienteApi_ReenviaCookieDeSesionAlHostDelApi()
+    {
+        string? cookie = null;
+        var manejador = new ManejadorSimulado(solicitud =>
+        {
+            cookie = solicitud.Headers.GetValues("Cookie").Single();
+            return new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = new StringContent("[]", Encoding.UTF8, "application/json"),
+            };
+        });
+        var contexto = new HttpContextAccessor
+        {
+            HttpContext = new DefaultHttpContext(),
+        };
+        contexto.HttpContext.Request.Headers.Cookie = ".Parqueo.Identity=ticket; .AspNetCore.Antiforgery=token";
+        var cliente = new ClienteApiParqueo(new HttpClient(manejador) { BaseAddress = new Uri("https://api.prueba/") }, contexto);
+
+        var resultado = await cliente.ListarAutomovilesAsync(null, null, null, 1, 10, default);
+
+        Assert.True(resultado.Exito);
+        Assert.Equal(".Parqueo.Identity=ticket; .AspNetCore.Antiforgery=token", cookie);
     }
 
     private sealed class ManejadorSimulado : HttpMessageHandler

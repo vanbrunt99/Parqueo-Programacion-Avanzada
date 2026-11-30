@@ -1,4 +1,7 @@
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Authentication.Cookies;
+using Microsoft.AspNetCore.DataProtection;
+using Microsoft.AspNetCore.Identity;
 using Parqueo.Api.Infraestructura;
 using Parqueo.Api.Hubs;
 using Parqueo.BusinessLogic;
@@ -56,6 +59,49 @@ builder.Services.AddSignalR();
 builder.Services.AddScoped<NotificarCambiosIngresosAttribute>();
 builder.Services.AddOpenApi();
 
+// MVC y API comparten el ticket de autenticación .Parqueo.Identity. En Azure, ambos
+// procesos deben usar el mismo nombre de aplicación y montar el mismo Azure Files share.
+var proteccionDatos = builder.Services
+    .AddDataProtection()
+    .SetApplicationName("Parqueo-Programacion-Avanzada");
+string? carpetaClaves = builder.Configuration["DataProtection:KeysPath"];
+if (!string.IsNullOrWhiteSpace(carpetaClaves))
+{
+    Directory.CreateDirectory(carpetaClaves);
+    proteccionDatos.PersistKeysToFileSystem(new DirectoryInfo(carpetaClaves));
+}
+
+builder.Services
+    .AddAuthentication(opciones =>
+    {
+        opciones.DefaultAuthenticateScheme = IdentityConstants.ApplicationScheme;
+        opciones.DefaultChallengeScheme = IdentityConstants.ApplicationScheme;
+        opciones.DefaultForbidScheme = IdentityConstants.ApplicationScheme;
+    })
+    .AddCookie(IdentityConstants.ApplicationScheme, opciones =>
+    {
+        opciones.Cookie.Name = ".Parqueo.Identity";
+        opciones.Cookie.HttpOnly = true;
+        opciones.Cookie.SameSite = SameSiteMode.Lax;
+        opciones.Cookie.SecurePolicy = builder.Environment.IsDevelopment()
+            ? CookieSecurePolicy.SameAsRequest
+            : CookieSecurePolicy.Always;
+        opciones.Events = new CookieAuthenticationEvents
+        {
+            OnRedirectToLogin = contexto =>
+            {
+                contexto.Response.StatusCode = StatusCodes.Status401Unauthorized;
+                return Task.CompletedTask;
+            },
+            OnRedirectToAccessDenied = contexto =>
+            {
+                contexto.Response.StatusCode = StatusCodes.Status403Forbidden;
+                return Task.CompletedTask;
+            },
+        };
+    });
+builder.Services.AddAuthorization();
+
 var app = builder.Build();
 
 app.UseExceptionHandler();
@@ -73,6 +119,9 @@ app.Use(async (contexto, siguiente) =>
     });
     await siguiente(contexto);
 });
+
+app.UseAuthentication();
+app.UseAuthorization();
 
 if (app.Environment.IsDevelopment())
 {

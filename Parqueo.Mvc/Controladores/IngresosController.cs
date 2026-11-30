@@ -173,13 +173,10 @@ public sealed class IngresosController : ControladorBase
             return View(formulario);
         }
 
-        var ingreso = actual.Datos;
-        var solicitud = new IngresoSolicitudApi(
-            ingreso.Parqueo.Id,
-            ingreso.Automovil.Id,
-            DateTime.SpecifyKind(ingreso.FechaHoraEntrada, DateTimeKind.Unspecified),
-            DateTime.SpecifyKind(formulario.FechaHoraSalida!.Value, DateTimeKind.Unspecified));
-        var guardado = await Api.ActualizarIngresoAsync(id, solicitud, cancelacion);
+        var guardado = await Api.RegistrarSalidaAsync(
+            id,
+            DateTime.SpecifyKind(formulario.FechaHoraSalida!.Value, DateTimeKind.Unspecified),
+            cancelacion);
         RegistrarOrigen(guardado);
         if (guardado.Exito)
         {
